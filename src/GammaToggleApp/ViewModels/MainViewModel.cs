@@ -102,8 +102,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         var settings = _settingsService.Load();
         LoadProfilesFromSettings(settings);
         
-        // Apply saved theme
-        ThemeManager.Instance.ApplyTheme(settings.Theme);
+        // Apply saved theme and accent override
+        ThemeManager.Instance.ApplyTheme(settings.Theme, settings.AccentOverride);
         
         return settings;
     }
@@ -133,10 +133,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         bool minimizeToTray,
         bool gammaLockEnabled,
         string theme,
+        string accentOverride,
         string snowRefreshRate,
         string snowColor,
         string snowShape,
         double snowScale,
+        string snowDirection,
+        double snowSpeed,
+        double snowSway,
         bool cornerBoostUseCtrl,
         bool cornerBoostUseAlt,
         bool cornerBoostUseShift,
@@ -159,10 +163,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             MinimizeToTray = minimizeToTray,
             GammaLockEnabled = gammaLockEnabled,
             Theme = theme,
+            AccentOverride = accentOverride,
             SnowRefreshRate = snowRefreshRate,
             SnowColor = snowColor,
             SnowShape = snowShape,
             SnowScale = snowScale,
+            SnowDirection = snowDirection,
+            SnowSpeed = snowSpeed,
+            SnowSway = snowSway,
             CornerBoostUseCtrl = cornerBoostUseCtrl,
             CornerBoostUseAlt = cornerBoostUseAlt,
             CornerBoostUseShift = cornerBoostUseShift,
@@ -442,9 +450,51 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public void ResetToDefaultGamma()
     {
+        // Сброс параметров активного профиля на дефолтные (γ = 1.0 = значение 100)
+        var active = Profiles.FirstOrDefault(p => p.Id == _activeProfileId);
+        if (active is not null)
+        {
+            active.GammaOne = 100;
+            active.GammaTwo = 100;
+            active.UseFirstGamma = true;
+            active.DarkCornerBoost = false;
+            active.ShadowBoostLevel = 0;
+        }
+
+        // Применяем γ = 1.0 к монитору
         _ = _gammaController.RestoreDefaultGamma();
+        
+        // Сохраняем сброшенные параметры в SettingsService, чтобы GammaLock видел новое целевое значение
+        if (active is not null)
+        {
+            _settingsService.Save(new AppSettings
+            {
+                Profiles = Profiles.Select(p => p.ToModel()).ToList(),
+                ActiveProfileId = _activeProfileId,
+                // Остальные настройки сохраняем текущие
+                HotkeyKey = _activeHotkey?.Key.ToString() ?? "F9",
+                UseCtrl = _activeHotkey?.Modifiers.HasFlag(ModifierKeys.Control) ?? false,
+                UseAlt = _activeHotkey?.Modifiers.HasFlag(ModifierKeys.Alt) ?? false,
+                UseShift = _activeHotkey?.Modifiers.HasFlag(ModifierKeys.Shift) ?? false,
+                UseWin = _activeHotkey?.Modifiers.HasFlag(ModifierKeys.Windows) ?? false,
+                Autostart = _autostartManager.IsEnabled(),
+                MinimizeToTray = true,
+                GammaLockEnabled = true,
+                Theme = "SKELP Amber",
+                AccentOverride = "По теме",
+                SnowRefreshRate = "60 Гц",
+                SnowColor = "Белый",
+                SnowShape = "Снежинки",
+                SnowScale = 1.0,
+                SnowDirection = "Сверху вниз",
+                SnowSpeed = 1.0,
+                SnowSway = 1.0,
+                CornerBoostHotkeyKey = "None"
+            });
+        }
+
         StatusMessage = "Сброшено: γ = 1.0 (стандарт Windows)";
-        _logger.Info("Gamma reset to 1.0 by user.");
+        _logger.Info("Gamma reset to 1.0 by user. Profile parameters reset to defaults.");
     }
 
     public void RestoreDefaultGamma() => _ = _gammaController.RestoreDefaultGamma();

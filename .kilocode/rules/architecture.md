@@ -96,8 +96,10 @@ powershell -ExecutionPolicy Bypass -File build\scripts\publish-singlefile.ps1
 publish\singlefile\GammaToggleApp.exe --verify-ui
 ```
 - Запускает приложение в headless-режиме верификации UI.
-- Сохраняет скриншот в `assets\screenshot.png`.
-- Используется для обновления скриншота в README.
+- Скриншот рендерится через `RenderTargetBitmap` (только визуальное дерево окна, с учётом DPI через `VisualTreeHelper.GetDpi`, формат `PixelFormats.Pbgra32`), **не через `Graphics.CopyFromScreen`**.
+- Результат сохраняется **только в `verify_ui.png` рядом с исполняемым файлом** (в `AppContext.BaseDirectory`).
+- **Никогда не перезаписывается автоматически `assets\screenshot.png` / `assets\preview.png`** — эти файлы обновляются вручную при необходимости.
+- Используется для проверки корректности рендеринга UI в CI/тестах.
 
 ---
 

@@ -1,5 +1,5 @@
 ﻿GammaToggleApp
-
+1.1.0
 
 winexe
 C#
@@ -12,7 +12,7 @@ TRACE;RELEASE;NET;NET8_0;NETCOREAPP;WINDOWS;WINDOWS7_0;NET5_0_OR_GREATER;NET6_0_
 C:\Projects\GammaToggleApp\src\GammaToggleApp\App.xaml
 11407045341
 
-27253668919
+281486337350
 2071322675097
 MainWindow.xaml;
 

@@ -962,3 +962,4 @@ C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\GammaTog.BAAA49A3.Up2Date
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\GammaToggleApp.genruntimeconfig.cache
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\ref\GammaToggleApp.dll
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\GammaToggleApp.sourcelink.json

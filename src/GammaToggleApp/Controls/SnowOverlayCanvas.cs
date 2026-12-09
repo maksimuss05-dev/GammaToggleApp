@@ -9,6 +9,15 @@ using System.Windows.Threading;
 
 namespace GammaToggleApp.Controls;
 
+public enum SnowDirection
+{
+    TopToBottom = 0,
+    BottomToTop = 1,
+    LeftToRight = 2,
+    RightToLeft = 3,
+    DiagonalTopLeftToBottomRight = 4
+}
+
 public sealed class SnowOverlayCanvas : Canvas
 {
     private readonly Stopwatch _stopwatch = new();
@@ -23,8 +32,13 @@ public sealed class SnowOverlayCanvas : Canvas
     private SolidColorBrush _snowBrush = new(Colors.White);
     private string _currentShape = "Снежинки";
     private double _snowScale = 1.0;
-    
-    // Cached frozen StreamGeometry for each shape (high performance at 144-240 Hz)
+    private SnowDirection _currentDirection = SnowDirection.TopToBottom;
+    private double _snowSpeed = 1.0;
+    private double _snowSway = 1.0;
+    private double _speedMultiplier = 1.0;
+    private double _swayMultiplier = 1.0;
+
+    // Cached frozen StreamGeometry for each shape (high performance at 144-540 Hz)
     private StreamGeometry? _snowflakeGeometry;
     private StreamGeometry? _heartGeometry;
     private StreamGeometry? _starGeometry;
@@ -45,7 +59,7 @@ public sealed class SnowOverlayCanvas : Canvas
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
         SizeChanged += OnSizeChanged;
-        
+
         InitializeGeometries();
     }
 
@@ -112,6 +126,28 @@ public sealed class SnowOverlayCanvas : Canvas
         InvalidateVisual();
     }
 
+    public void SetSnowDirection(SnowDirection direction)
+    {
+        _currentDirection = direction;
+        // Reinitialize particles to spawn from correct edge
+        if (_isRunning)
+        {
+            InitializeSnowflakes();
+        }
+    }
+
+    public void SetSnowSpeed(double speed)
+    {
+        _snowSpeed = Math.Clamp(speed, 0.5, 2.0);
+        _speedMultiplier = _snowSpeed;
+    }
+
+    public void SetSnowSway(double sway)
+    {
+        _snowSway = Math.Clamp(sway, 0.0, 2.0);
+        _swayMultiplier = _snowSway;
+    }
+
     private void InitializeGeometries()
     {
         // Snowflake - soft circle with slight transparency (current behavior)
@@ -125,6 +161,7 @@ public sealed class SnowOverlayCanvas : Canvas
         _snowflakeGeometry = snowflake;
 
         // Heart - vector heart shape (classic smooth symmetric heart using cubic Bezier curves)
+        // Upright orientation, only gentle swaying (±6°)
         var heart = new StreamGeometry();
         using (var ctx = heart.Open())
         {
@@ -145,7 +182,7 @@ public sealed class SnowOverlayCanvas : Canvas
         heart.Freeze();
         _heartGeometry = heart;
 
-        // Star - 5-pointed soft star
+        // Star - 5-pointed soft star, upright with gentle swaying (±6°)
         var star = new StreamGeometry();
         using (var ctx = star.Open())
         {
@@ -165,7 +202,7 @@ public sealed class SnowOverlayCanvas : Canvas
         star.Freeze();
         _starGeometry = star;
 
-        // Spark - elongated glowing petal/spark tilted along fall vector
+        // Spark - elongated glowing petal aligned with movement vector
         var spark = new StreamGeometry();
         using (var ctx = spark.Open())
         {
@@ -188,11 +225,14 @@ public sealed class SnowOverlayCanvas : Canvas
         _targetFrameTicks = rate switch
         {
             "Выкл" => long.MaxValue,
+            "30 Гц" => TimeSpan.TicksPerSecond / 30,
             "60 Гц" => TimeSpan.TicksPerSecond / 60,
             "120 Гц" => TimeSpan.TicksPerSecond / 120,
             "144 Гц" => TimeSpan.TicksPerSecond / 144,
             "165 Гц" => TimeSpan.TicksPerSecond / 165,
             "240 Гц" => TimeSpan.TicksPerSecond / 240,
+            "360 Гц" => TimeSpan.TicksPerSecond / 360,
+            "540 Гц" => TimeSpan.TicksPerSecond / 540,
             _ => TimeSpan.TicksPerSecond / 60
         };
         UpdateAnimationState();
@@ -269,38 +309,92 @@ public sealed class SnowOverlayCanvas : Canvas
         }
     }
 
-    private Snowflake CreateSnowflake()
-    {
-        var baseSize = _random.NextDouble() * 3.0 + 1.5;
-        var x = _random.NextDouble() * _currentWidth;
-        var y = _random.NextDouble() * _currentHeight;
-
-        var speed = _random.NextDouble() * 30.0 + 15.0;
-        var swayAmplitude = _random.NextDouble() * 15.0 + 5.0;
-        var swayFrequency = _random.NextDouble() * 0.5 + 0.3;
-        var phase = _random.NextDouble() * Math.PI * 2;
-        var opacity = _random.NextDouble() * 0.4 + 0.2;
-        var swayDirection = _random.Next(2) == 0 ? 1 : -1;
-        // Rotation for stars/sparks
-        var rotation = _random.NextDouble() * Math.PI * 2;
-        var rotationSpeed = (_random.NextDouble() - 0.5) * 0.5;
-
-        return new Snowflake
+        private Snowflake CreateSnowflake()
         {
-            X = x,
-            Y = y,
-            BaseX = x,
-            Speed = speed,
-            SwayAmplitude = swayAmplitude,
-            SwayFrequency = swayFrequency,
-            Phase = phase,
-            SwayDirection = swayDirection,
-            Size = baseSize,
-            Opacity = opacity,
-            Rotation = rotation,
-            RotationSpeed = rotationSpeed
-        };
-    }
+            var baseSize = _random.NextDouble() * 3.0 + 1.5;
+            double x, y, baseX, baseY;
+
+            // Spawn from appropriate edge based on direction
+            switch (_currentDirection)
+            {
+                case SnowDirection.TopToBottom:
+                    x = _random.NextDouble() * _currentWidth;
+                    y = -_random.NextDouble() * _currentHeight * 0.5; // Start above screen
+                    baseX = x;
+                    baseY = y;
+                    break;
+                case SnowDirection.BottomToTop:
+                    x = _random.NextDouble() * _currentWidth;
+                    y = _currentHeight + _random.NextDouble() * _currentHeight * 0.5; // Start below screen
+                    baseX = x;
+                    baseY = y;
+                    break;
+                case SnowDirection.LeftToRight:
+                    x = -_random.NextDouble() * _currentWidth * 0.5; // Start left of screen
+                    y = _random.NextDouble() * _currentHeight;
+                    baseX = x;
+                    baseY = y;
+                    break;
+                case SnowDirection.RightToLeft:
+                    x = _currentWidth + _random.NextDouble() * _currentWidth * 0.5; // Start right of screen
+                    y = _random.NextDouble() * _currentHeight;
+                    baseX = x;
+                    baseY = y;
+                    break;
+                case SnowDirection.DiagonalTopLeftToBottomRight:
+                    // Spawn along top edge or left edge for diagonal movement
+                    if (_random.Next(2) == 0)
+                    {
+                        // Top edge
+                        x = _random.NextDouble() * _currentWidth;
+                        y = -baseSize;
+                        baseX = x;
+                        baseY = y;
+                    }
+                    else
+                    {
+                        // Left edge
+                        x = -baseSize;
+                        y = _random.NextDouble() * _currentHeight;
+                        baseX = x;
+                        baseY = y;
+                    }
+                    break;
+                default:
+                    x = _random.NextDouble() * _currentWidth;
+                    y = _random.NextDouble() * _currentHeight;
+                    baseX = x;
+                    baseY = y;
+                    break;
+            }
+
+            var speed = (_random.NextDouble() * 30.0 + 15.0) * _speedMultiplier;
+            var swayAmplitude = (_random.NextDouble() * 15.0 + 5.0) * _swayMultiplier;
+            var swayFrequency = _random.NextDouble() * 0.5 + 0.3;
+            var phase = _random.NextDouble() * Math.PI * 2;
+            var opacity = _random.NextDouble() * 0.4 + 0.2;
+            var swayDirection = _random.Next(2) == 0 ? 1 : -1;
+            // Rotation for stars/sparks - gentle swaying only (±6° = ~0.1 rad)
+            var rotation = 0.0; // Start upright
+            var rotationSpeed = (_random.NextDouble() - 0.5) * 0.1; // Very slow gentle rotation
+
+            return new Snowflake
+            {
+                X = x,
+                Y = y,
+                BaseX = baseX,
+                BaseY = baseY,
+                Speed = speed,
+                SwayAmplitude = swayAmplitude,
+                SwayFrequency = swayFrequency,
+                Phase = phase,
+                SwayDirection = swayDirection,
+                Size = baseSize,
+                Opacity = opacity,
+                Rotation = rotation,
+                RotationSpeed = rotationSpeed
+            };
+        }
 
     private void OnAnimationTick(object? sender, EventArgs e)
     {
@@ -319,39 +413,126 @@ public sealed class SnowOverlayCanvas : Canvas
         InvalidateVisual();
     }
 
-    private void UpdateSnowflakes(double deltaTime)
-    {
-        foreach (var flake in _snowflakes)
+        private void UpdateSnowflakes(double deltaTime)
         {
-            flake.Y += flake.Speed * deltaTime;
-
-            flake.Phase += flake.SwayFrequency * deltaTime * 2 * Math.PI;
-            flake.X = flake.BaseX + flake.SwayDirection * flake.SwayAmplitude * Math.Sin(flake.Phase);
-
-            // Update rotation for stars/sparks
-            flake.Rotation += flake.RotationSpeed * deltaTime;
-
-            if (flake.X < -flake.Size)
+            foreach (var flake in _snowflakes)
             {
-                flake.X = _currentWidth + flake.Size;
-                flake.BaseX = flake.X;
-            }
-            else if (flake.X > _currentWidth + flake.Size)
-            {
-                flake.X = -flake.Size;
-                flake.BaseX = flake.X;
-            }
+                // Apply movement based on direction with speed multiplier
+                switch (_currentDirection)
+                {
+                    case SnowDirection.TopToBottom:
+                        flake.Y += flake.Speed * _speedMultiplier * deltaTime;
+                        flake.Phase += flake.SwayFrequency * deltaTime * 2 * Math.PI;
+                        flake.X = flake.BaseX + flake.SwayDirection * flake.SwayAmplitude * _swayMultiplier * Math.Sin(flake.Phase);
+                        break;
+                    case SnowDirection.BottomToTop:
+                        flake.Y -= flake.Speed * _speedMultiplier * deltaTime;
+                        flake.Phase += flake.SwayFrequency * deltaTime * 2 * Math.PI;
+                        flake.X = flake.BaseX + flake.SwayDirection * flake.SwayAmplitude * _swayMultiplier * Math.Sin(flake.Phase);
+                        break;
+                    case SnowDirection.LeftToRight:
+                        flake.X += flake.Speed * _speedMultiplier * deltaTime;
+                        flake.Phase += flake.SwayFrequency * deltaTime * 2 * Math.PI;
+                        flake.Y = flake.BaseY + flake.SwayDirection * flake.SwayAmplitude * _swayMultiplier * Math.Sin(flake.Phase);
+                        break;
+                    case SnowDirection.RightToLeft:
+                        flake.X -= flake.Speed * _speedMultiplier * deltaTime;
+                        flake.Phase += flake.SwayFrequency * deltaTime * 2 * Math.PI;
+                        flake.Y = flake.BaseY + flake.SwayDirection * flake.SwayAmplitude * _swayMultiplier * Math.Sin(flake.Phase);
+                        break;
+                    case SnowDirection.DiagonalTopLeftToBottomRight:
+                        // Move diagonally at ~40° (tan(40°) ≈ 0.84)
+                        // X increases, Y increases
+                        flake.X += flake.Speed * _speedMultiplier * deltaTime;
+                        flake.Y += flake.Speed * _speedMultiplier * deltaTime * 0.84;
+                        flake.Phase += flake.SwayFrequency * deltaTime * 2 * Math.PI;
+                        // Sway perpendicular to diagonal direction
+                        var perpendicularSway = flake.SwayDirection * flake.SwayAmplitude * _swayMultiplier * Math.Sin(flake.Phase);
+                        // Perpendicular to diagonal (40°) is -50° or 130°
+                        // Project onto X and Y axes
+                        flake.X += perpendicularSway * Math.Cos(-50.0 * Math.PI / 180.0);
+                        flake.Y += perpendicularSway * Math.Sin(-50.0 * Math.PI / 180.0);
+                        break;
+                }
 
-            if (flake.Y > _currentHeight + flake.Size)
-            {
-                flake.Y = -flake.Size;
-                flake.BaseX = _random.NextDouble() * _currentWidth;
-                flake.X = flake.BaseX;
-                flake.Phase = _random.NextDouble() * Math.PI * 2;
-                flake.Rotation = _random.NextDouble() * Math.PI * 2;
+                // Gentle rotation for stars/sparks (±6° sway)
+                if (_currentShape == "Звездочки" || _currentShape == "Искры")
+                {
+                    var swayRotation = Math.Sin(flake.Phase * 0.5) * 0.105; // ±6° = ~0.105 rad
+                    flake.Rotation = swayRotation;
+                }
+
+                // Wrap around when particle goes off screen
+                bool shouldReset = false;
+                double newX = flake.X;
+                double newY = flake.Y;
+
+                switch (_currentDirection)
+                {
+                    case SnowDirection.TopToBottom:
+                        if (flake.Y > _currentHeight + flake.Size) shouldReset = true;
+                        break;
+                    case SnowDirection.BottomToTop:
+                        if (flake.Y < -flake.Size) shouldReset = true;
+                        break;
+                    case SnowDirection.LeftToRight:
+                        if (flake.X > _currentWidth + flake.Size) shouldReset = true;
+                        break;
+                    case SnowDirection.RightToLeft:
+                        if (flake.X < -flake.Size) shouldReset = true;
+                        break;
+                    case SnowDirection.DiagonalTopLeftToBottomRight:
+                        if (flake.X > _currentWidth + flake.Size || flake.Y > _currentHeight + flake.Size) shouldReset = true;
+                        break;
+                }
+
+                if (shouldReset)
+                {
+                    // Respawn from the opposite edge
+                    switch (_currentDirection)
+                    {
+                        case SnowDirection.TopToBottom:
+                            newY = -flake.Size;
+                            newX = _random.NextDouble() * _currentWidth;
+                            break;
+                        case SnowDirection.BottomToTop:
+                            newY = _currentHeight + flake.Size;
+                            newX = _random.NextDouble() * _currentWidth;
+                            break;
+                        case SnowDirection.LeftToRight:
+                            newX = -flake.Size;
+                            newY = _random.NextDouble() * _currentHeight;
+                            break;
+                        case SnowDirection.RightToLeft:
+                            newX = _currentWidth + flake.Size;
+                            newY = _random.NextDouble() * _currentHeight;
+                            break;
+                        case SnowDirection.DiagonalTopLeftToBottomRight:
+                            // Respawn along top edge or left edge
+                            if (_random.Next(2) == 0)
+                            {
+                                // Top edge
+                                newY = -flake.Size;
+                                newX = _random.NextDouble() * _currentWidth;
+                            }
+                            else
+                            {
+                                // Left edge
+                                newX = -flake.Size;
+                                newY = _random.NextDouble() * _currentHeight;
+                            }
+                            break;
+                    }
+
+                    flake.X = newX;
+                    flake.Y = newY;
+                    flake.BaseX = newX;
+                    flake.BaseY = newY;
+                    flake.Phase = _random.NextDouble() * Math.PI * 2;
+                    flake.Rotation = 0.0;
+                }
             }
         }
-    }
 
     protected override void OnRender(DrawingContext dc)
     {
@@ -379,17 +560,17 @@ public sealed class SnowOverlayCanvas : Canvas
                     break;
 
                 case "Сердечки":
-                    // Heart shape - scale geometry to particle size
+                    // Heart shape - upright with gentle swaying (±6°)
                     DrawHeart(dc, brush, center, size, flake);
                     break;
 
                 case "Звездочки":
-                    // 5-pointed star with gentle rotation
+                    // 5-pointed star with gentle swaying (±6°)
                     DrawStar(dc, brush, center, size, flake);
                     break;
 
                 case "Искры":
-                    // Elongated spark/petal tilted along fall vector
+                    // Elongated spark aligned with movement vector
                     DrawSpark(dc, brush, center, size, flake);
                     break;
 
@@ -404,8 +585,8 @@ public sealed class SnowOverlayCanvas : Canvas
     {
         if (_heartGeometry is null) return;
 
-        // Gentle swaying rotation for hearts
-        var swayAngle = Math.Sin(flake.Phase * 0.5) * 0.15; // ±~8.5 degrees
+        // Gentle swaying rotation for hearts (±6°)
+        var swayAngle = flake.Rotation; // Already computed in UpdateSnowflakes
 
         var transform = new TransformGroup();
         transform.Children.Add(new ScaleTransform(size * 1.8 * _snowScale, size * 1.8 * _snowScale)); // Scale to particle size
@@ -433,23 +614,36 @@ public sealed class SnowOverlayCanvas : Canvas
         dc.Pop();
     }
 
-    private void DrawSpark(DrawingContext dc, SolidColorBrush brush, System.Windows.Point center, double size, Snowflake flake)
-    {
-        if (_sparkGeometry is null) return;
+        private void DrawSpark(DrawingContext dc, SolidColorBrush brush, System.Windows.Point center, double size, Snowflake flake)
+        {
+            if (_sparkGeometry is null) return;
 
-        // Tilt along fall vector (slight angle based on sway direction)
-        var tiltAngle = flake.SwayDirection * 0.25; // ~14 degrees tilt
+            // Calculate rotation angle based on movement direction
+            double movementAngle = _currentDirection switch
+            {
+                SnowDirection.TopToBottom => -Math.PI / 2,    // Pointing down (90° clockwise from upright)
+                SnowDirection.BottomToTop => Math.PI / 2,     // Pointing up
+                SnowDirection.LeftToRight => 0,                // Pointing right
+                SnowDirection.RightToLeft => Math.PI,          // Pointing left
+                SnowDirection.DiagonalTopLeftToBottomRight => -40.0 * Math.PI / 180.0, // ~40° diagonal down-right
+                _ => -Math.PI / 2
+            };
 
-        var transform = new TransformGroup();
-        transform.Children.Add(new ScaleTransform(size * 1.5 * _snowScale, size * 3.0 * _snowScale)); // Elongated
-        transform.Children.Add(new RotateTransform(tiltAngle * 180 / Math.PI));
-        transform.Children.Add(new TranslateTransform(center.X, center.Y));
-        transform.Freeze();
+            // Add gentle swaying perpendicular to movement (±6°)
+            var swayAngle = Math.Sin(flake.Phase * 0.5) * 0.105; // ±6°
 
-        dc.PushTransform(transform);
-        dc.DrawGeometry(brush, null, _sparkGeometry);
-        dc.Pop();
-    }
+            var transform = new TransformGroup();
+            // Elongated along movement axis
+            transform.Children.Add(new ScaleTransform(size * 1.5 * _snowScale, size * 3.0 * _snowScale));
+            // Rotate to align with movement + gentle sway
+            transform.Children.Add(new RotateTransform((movementAngle + swayAngle) * 180 / Math.PI));
+            transform.Children.Add(new TranslateTransform(center.X, center.Y));
+            transform.Freeze();
+
+            dc.PushTransform(transform);
+            dc.DrawGeometry(brush, null, _sparkGeometry);
+            dc.Pop();
+        }
 
     private void OnLoaded(object sender, RoutedEventArgs e)
     {
@@ -479,6 +673,7 @@ public sealed class SnowOverlayCanvas : Canvas
         public double X { get; set; }
         public double Y { get; set; }
         public double BaseX { get; set; }
+        public double BaseY { get; set; }
         public double Speed { get; set; }
         public double SwayAmplitude { get; set; }
         public double SwayFrequency { get; set; }

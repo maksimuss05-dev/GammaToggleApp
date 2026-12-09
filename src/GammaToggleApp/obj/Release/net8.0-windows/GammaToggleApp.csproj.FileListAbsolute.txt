@@ -64,3 +64,4 @@ C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\refint\
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\GammaToggleApp.pdb
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\GammaToggleApp.genruntimeconfig.cache
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\ref\GammaToggleApp.dll
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\GammaToggleApp.sourcelink.json

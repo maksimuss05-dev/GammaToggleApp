@@ -177,7 +177,103 @@
                                            VerticalAlignment="Center"
                                            FontSize="11"
                                            Foreground="{DynamicResource TextMutedBrush}"
-                                           Text="v1.0" />
+                                            Text="v1.1" />
+                            </StackPanel>
+
+                            <!-- Center Part: System Monitor Badges -->
+                            <StackPanel Grid.Column="0"
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Center"
+                                        HorizontalAlignment="Center"
+                                        Margin="20,0,0,0">
+                                <!-- CPU Badge -->
+                                <Border x:Name="CpuBadge"
+                                        Background="{DynamicResource BgElevatedBrush}"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="8,4"
+                                        Margin="0,0,8,0"
+                                        MinWidth="70"
+                                        ToolTip="Загрузка процессора">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="2" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock x:Name="CpuText"
+                                                   FontSize="10"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                                   Text="CPU 0%" />
+                                        <Border x:Name="CpuBar"
+                                                Grid.Row="1"
+                                                Height="2"
+                                                Background="{DynamicResource AccentAmberBrush}"
+                                                CornerRadius="1"
+                                                HorizontalAlignment="Left"
+                                                Width="0" />
+                                    </Grid>
+                                </Border>
+
+                                <!-- RAM Badge -->
+                                <Border x:Name="RamBadge"
+                                        Background="{DynamicResource BgElevatedBrush}"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="8,4"
+                                        Margin="0,0,8,0"
+                                        MinWidth="70"
+                                        ToolTip="Загрузка оперативной памяти">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="2" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock x:Name="RamText"
+                                                   FontSize="10"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                                   Text="RAM 0%" />
+                                        <Border x:Name="RamBar"
+                                                Grid.Row="1"
+                                                Height="2"
+                                                Background="{DynamicResource AccentAmberBrush}"
+                                                CornerRadius="1"
+                                                HorizontalAlignment="Left"
+                                                Width="0" />
+                                    </Grid>
+                                </Border>
+
+                                <!-- GPU Badge -->
+                                <Border x:Name="GpuBadge"
+                                        Background="{DynamicResource BgElevatedBrush}"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="6"
+                                        Padding="8,4"
+                                        MinWidth="70"
+                                        ToolTip="Загрузка видеокарты">
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="2" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock x:Name="GpuText"
+                                                   FontSize="10"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                                   Text="GPU N/A" />
+                                        <Border x:Name="GpuBar"
+                                                Grid.Row="1"
+                                                Height="2"
+                                                Background="{DynamicResource AccentAmberBrush}"
+                                                CornerRadius="1"
+                                                HorizontalAlignment="Left"
+                                                Width="0" />
+                                    </Grid>
+                                </Border>
                             </StackPanel>
 
                             <!-- Right Part: Window Control Buttons -->
@@ -653,66 +749,196 @@
                                       Style="{StaticResource NeonGroupBox}"
                                       Header="Настройки"
                                       Padding="12">
-                                <StackPanel>
-                                    <TextBlock Margin="0,0,0,4"
-                                               Foreground="{DynamicResource TextMutedBrush}"
-                                               FontSize="11"
-                                               Text="Тема оформления" />
-                                    <ComboBox x:Name="ThemeComboBox"
-                                              Margin="0,0,0,8"
-                                              Style="{StaticResource NeonComboBox}"
-                                              SelectionChanged="ThemeComboBox_SelectionChanged" />
-                                    <TextBlock Margin="0,8,0,4"
-                                               Foreground="{DynamicResource TextMutedBrush}"
-                                               FontSize="11"
-                                               Text="Фоновый снег (FPS)" />
-                                    <ComboBox x:Name="SnowComboBox"
-                                              Margin="0,0,0,8"
-                                              Style="{StaticResource NeonComboBox}"
-                                              SelectionChanged="SnowComboBox_SelectionChanged" />
-                                     <TextBlock Margin="0,8,0,4"
-                                                Foreground="{DynamicResource TextMutedBrush}"
-                                                FontSize="11"
-                                                Text="Цвет снега" />
-                                     <ComboBox x:Name="SnowColorComboBox"
-                                               Margin="0,0,0,8"
-                                               Style="{StaticResource NeonComboBox}"
-                                               SelectionChanged="SnowColorComboBox_SelectionChanged" />
-                                      <TextBlock Margin="0,8,0,4"
+                                  <Grid>
+                                      <Grid.ColumnDefinitions>
+                                          <ColumnDefinition Width="*" />
+                                          <ColumnDefinition Width="8" />
+                                          <ColumnDefinition Width="*" />
+                                      </Grid.ColumnDefinitions>
+                                      <Grid.RowDefinitions>
+                                          <RowDefinition Height="Auto" />
+                                          <RowDefinition Height="Auto" />
+                                          <RowDefinition Height="Auto" />
+                                          <RowDefinition Height="Auto" />
+                                          <RowDefinition Height="Auto" />
+                                          <RowDefinition Height="Auto" />
+                                          <RowDefinition Height="Auto" />
+                                          <RowDefinition Height="Auto" />
+                                      </Grid.RowDefinitions>
+
+                                      <!-- Row 0: Тема оформления | Цвет акцента -->
+                                      <TextBlock Grid.Row="0" Grid.Column="0"
+                                                 Margin="0,0,0,2"
+                                                 Foreground="{DynamicResource TextMutedBrush}"
+                                                 FontSize="11"
+                                                 Text="Тема оформления" />
+                                      <ComboBox x:Name="ThemeComboBox"
+                                                Grid.Row="0" Grid.Column="0"
+                                                Margin="0,20,0,4"
+                                                Height="28"
+                                                Style="{StaticResource NeonComboBox}"
+                                                SelectionChanged="ThemeComboBox_SelectionChanged" />
+                                      <TextBlock Grid.Row="0" Grid.Column="2"
+                                                 Margin="0,0,0,2"
+                                                 Foreground="{DynamicResource TextMutedBrush}"
+                                                 FontSize="11"
+                                                 Text="Цвет акцента" />
+                                      <ComboBox x:Name="AccentComboBox"
+                                                Grid.Row="0" Grid.Column="2"
+                                                Margin="0,20,0,4"
+                                                Height="28"
+                                                Style="{StaticResource NeonComboBox}"
+                                                SelectionChanged="AccentComboBox_SelectionChanged" />
+
+                                      <!-- Row 1: Фоновый снег (FPS) | Цвет снега -->
+                                      <TextBlock Grid.Row="1" Grid.Column="0"
+                                                 Margin="0,0,0,2"
+                                                 Foreground="{DynamicResource TextMutedBrush}"
+                                                 FontSize="11"
+                                                 Text="Фоновый снег (FPS)" />
+                                      <ComboBox x:Name="SnowComboBox"
+                                                Grid.Row="1" Grid.Column="0"
+                                                Margin="0,20,0,4"
+                                                Height="28"
+                                                Style="{StaticResource NeonComboBox}"
+                                                SelectionChanged="SnowComboBox_SelectionChanged" />
+                                      <TextBlock Grid.Row="1" Grid.Column="2"
+                                                 Margin="0,0,0,2"
+                                                 Foreground="{DynamicResource TextMutedBrush}"
+                                                 FontSize="11"
+                                                 Text="Цвет снега" />
+                                      <ComboBox x:Name="SnowColorComboBox"
+                                                Grid.Row="1" Grid.Column="2"
+                                                Margin="0,20,0,4"
+                                                Height="28"
+                                                Style="{StaticResource NeonComboBox}"
+                                                SelectionChanged="SnowColorComboBox_SelectionChanged" />
+
+                                      <!-- Row 2: Форма частиц | Направление -->
+                                      <TextBlock Grid.Row="2" Grid.Column="0"
+                                                 Margin="0,0,0,2"
                                                  Foreground="{DynamicResource TextMutedBrush}"
                                                  FontSize="11"
                                                  Text="Форма частиц" />
                                       <ComboBox x:Name="SnowShapeComboBox"
-                                                Margin="0,0,0,8"
+                                                Grid.Row="2" Grid.Column="0"
+                                                Margin="0,20,0,4"
+                                                Height="28"
                                                 Style="{StaticResource NeonComboBox}"
                                                 SelectionChanged="SnowShapeComboBox_SelectionChanged" />
-                                      <TextBlock Margin="0,8,0,4"
+                                      <TextBlock Grid.Row="2" Grid.Column="2"
+                                                 Margin="0,0,0,2"
+                                                 Foreground="{DynamicResource TextMutedBrush}"
+                                                 FontSize="11"
+                                                 Text="Направление" />
+                                      <ComboBox x:Name="SnowDirectionComboBox"
+                                                Grid.Row="2" Grid.Column="2"
+                                                Margin="0,20,0,4"
+                                                Height="28"
+                                                Style="{StaticResource NeonComboBox}"
+                                                SelectionChanged="SnowDirectionComboBox_SelectionChanged" />
+
+                                      <!-- Row 3: Скорость частиц | Качание частиц -->
+                                      <TextBlock Grid.Row="3" Grid.Column="0"
+                                                 Margin="0,0,0,2"
+                                                 Foreground="{DynamicResource TextMutedBrush}"
+                                                 FontSize="11"
+                                                 Text="Скорость частиц" />
+                                      <Grid Grid.Row="3" Grid.Column="0"
+                                            Margin="0,20,0,4">
+                                          <Grid.ColumnDefinitions>
+                                              <ColumnDefinition Width="*" />
+                                              <ColumnDefinition Width="Auto" />
+                                          </Grid.ColumnDefinitions>
+                                          <Slider x:Name="SnowSpeedSlider"
+                                                  Grid.Column="0"
+                                                  VerticalAlignment="Center"
+                                                  Style="{StaticResource NeonSlider}"
+                                                  Minimum="0.5"
+                                                  Maximum="2.0"
+                                                  TickFrequency="0.1"
+                                                  IsMoveToPointEnabled="True"
+                                                  ValueChanged="SnowSpeedSlider_ValueChanged" />
+                                          <TextBlock x:Name="SnowSpeedValueText"
+                                                     Grid.Column="1"
+                                                     Margin="8,0,0,0"
+                                                     VerticalAlignment="Center"
+                                                     FontSize="11"
+                                                     FontWeight="SemiBold"
+                                                     Foreground="{DynamicResource AccentAmberBrush}"
+                                                     Text="1.0x"
+                                                     Width="40"
+                                                     TextAlignment="Right" />
+                                      </Grid>
+                                      <TextBlock Grid.Row="3" Grid.Column="2"
+                                                 Margin="0,0,0,2"
+                                                 Foreground="{DynamicResource TextMutedBrush}"
+                                                 FontSize="11"
+                                                 Text="Качание частиц" />
+                                      <Grid Grid.Row="3" Grid.Column="2"
+                                            Margin="0,20,0,4">
+                                          <Grid.ColumnDefinitions>
+                                              <ColumnDefinition Width="*" />
+                                              <ColumnDefinition Width="Auto" />
+                                          </Grid.ColumnDefinitions>
+                                          <Slider x:Name="SnowSwaySlider"
+                                                  Grid.Column="0"
+                                                  VerticalAlignment="Center"
+                                                  Style="{StaticResource NeonSlider}"
+                                                  Minimum="0.0"
+                                                  Maximum="2.0"
+                                                  TickFrequency="0.1"
+                                                  IsMoveToPointEnabled="True"
+                                                  ValueChanged="SnowSwaySlider_ValueChanged" />
+                                          <TextBlock x:Name="SnowSwayValueText"
+                                                     Grid.Column="1"
+                                                     Margin="8,0,0,0"
+                                                     VerticalAlignment="Center"
+                                                     FontSize="11"
+                                                     FontWeight="SemiBold"
+                                                     Foreground="{DynamicResource AccentAmberBrush}"
+                                                     Text="1.0x"
+                                                     Width="40"
+                                                     TextAlignment="Right" />
+                                      </Grid>
+
+                                      <!-- Row 4: Размер частиц (full width) -->
+                                      <TextBlock Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3"
+                                                 Margin="0,0,0,2"
                                                  Foreground="{DynamicResource TextMutedBrush}"
                                                  FontSize="11"
                                                  Text="Размер частиц" />
                                       <ComboBox x:Name="SnowScaleComboBox"
-                                                Margin="0,0,0,8"
+                                                Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3"
+                                                Margin="0,20,0,4"
+                                                Height="28"
                                                 Style="{StaticResource NeonComboBox}"
                                                 SelectionChanged="SnowScaleComboBox_SelectionChanged" />
-                                     <CheckBox x:Name="MinimizeToTrayCheckBox"
-                                              Margin="0,0,0,8"
-                                              Style="{StaticResource NeonCheckBox}"
-                                              Content="Сворачивать в трей при сворачивании"
-                                              Checked="BehaviorSetting_Changed"
-                                              Unchecked="BehaviorSetting_Changed" />
-                                    <CheckBox x:Name="AutostartCheckBox"
-                                              Margin="0,0,0,8"
-                                              Style="{StaticResource NeonCheckBox}"
-                                              Content="Запускать при включении компьютера"
-                                              Checked="BehaviorSetting_Changed"
-                                              Unchecked="BehaviorSetting_Changed" />
-                                    <CheckBox x:Name="GammaLockCheckBox"
-                                              Style="{StaticResource NeonCheckBox}"
-                                              Content="Gamma Lock (защита от сброса гаммы играми)"
-                                              IsChecked="True"
-                                              Checked="BehaviorSetting_Changed"
-                                              Unchecked="BehaviorSetting_Changed" />
-                                </StackPanel>
+
+                                      <!-- Row 5: Checkboxes (compact) -->
+                                      <CheckBox x:Name="MinimizeToTrayCheckBox"
+                                                Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="3"
+                                                Margin="0,3,0,0"
+                                                Style="{StaticResource NeonCheckBox}"
+                                                Content="Сворачивать в трей при сворачивании"
+                                                Checked="BehaviorSetting_Changed"
+                                                Unchecked="BehaviorSetting_Changed" />
+                                      <CheckBox x:Name="AutostartCheckBox"
+                                                Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="3"
+                                                Margin="0,3,0,0"
+                                                Style="{StaticResource NeonCheckBox}"
+                                                Content="Запускать при включении компьютера"
+                                                Checked="BehaviorSetting_Changed"
+                                                Unchecked="BehaviorSetting_Changed" />
+                                      <CheckBox x:Name="GammaLockCheckBox"
+                                                Grid.Row="7" Grid.Column="0" Grid.ColumnSpan="3"
+                                                Margin="0,3,0,0"
+                                                Style="{StaticResource NeonCheckBox}"
+                                                Content="Gamma Lock (защита от сброса гаммы играми)"
+                                                IsChecked="True"
+                                                Checked="BehaviorSetting_Changed"
+                                                Unchecked="BehaviorSetting_Changed" />
+                                  </Grid>
                             </GroupBox>
 
                             <!-- Статус - растягивается -->

@@ -242,19 +242,16 @@ public partial class App : System.Windows.Application
     {
         try
         {
-            var assetsDir = FindAssetsDirectory();
-            if (assetsDir == null)
-            {
-                logger.Warn("assets directory not found, skipping screenshot");
-                return;
-            }
-
-            var screenshotPath = Path.Combine(assetsDir, "screenshot.png");
+            var exeDir = AppContext.BaseDirectory;
+            var screenshotPath = Path.Combine(exeDir, "verify_ui.png");
             
+            var dpi = VisualTreeHelper.GetDpi(window);
             var renderTarget = new RenderTargetBitmap(
-                (int)window.ActualWidth,
-                (int)window.ActualHeight,
-                96, 96, PixelFormats.Pbgra32);
+                (int)(window.ActualWidth * dpi.DpiScaleX),
+                (int)(window.ActualHeight * dpi.DpiScaleY),
+                dpi.PixelsPerInchX,
+                dpi.PixelsPerInchY,
+                PixelFormats.Pbgra32);
             
             renderTarget.Render(window);
             

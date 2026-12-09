@@ -30,6 +30,9 @@ public sealed class AppSettings
     /// <summary>Текущая тема оформления (один из ключей ThemeManager).</summary>
     public string Theme { get; set; } = "SKELP Amber";
 
+    /// <summary>Переопределение акцентного цвета (По теме, Янтарный, Бирюзовый, Карамельный, Румяный розовый, Белый, Черный, Фиолетовый, Изумрудный, Красный, Золотой).</summary>
+    public string AccentOverride { get; set; } = "По теме";
+
     /// <summary>Частота обновления анимации снега (Выкл, 60 Гц, 120 Гц, 144 Гц, 165 Гц, 240 Гц).</summary>
     public string SnowRefreshRate { get; set; } = "60 Гц";
 
@@ -56,6 +59,15 @@ public sealed class AppSettings
 
     /// <summary>Масштаб размера частиц снега (0.5 – 2.5, по умолчанию 1.0).</summary>
     public double SnowScale { get; set; } = 1.0;
+
+    /// <summary>Направление движения частиц (Сверху вниз, Снизу вверх, Слева направо, Справа налево).</summary>
+    public string SnowDirection { get; set; } = "Сверху вниз";
+
+    /// <summary>Скорость частиц (0.5 – 2.0, по умолчанию 1.0).</summary>
+    public double SnowSpeed { get; set; } = 1.0;
+
+    /// <summary>Амплитуда качания частиц (0.0 – 2.0, по умолчанию 1.0). 0.0 = выкл.</summary>
+    public double SnowSway { get; set; } = 1.0;
 
     // Legacy (migration from older settings.json)
     public int GammaOne { get; set; } = 10;

@@ -8,6 +8,7 @@ using System.Windows.Media;
 using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using GammaToggleApp.Controls;
 using GammaToggleApp.Models;
 using GammaToggleApp.Services;
 using GammaToggleApp.ViewModels;
@@ -30,6 +31,7 @@ public partial class MainWindow : Window
     private readonly HotkeyManager _hotkeyManager = new();
     private readonly TrayManager _trayManager = new();
     private readonly GammaReapplyScheduler _reapplyScheduler;
+    private readonly SystemMonitorService _systemMonitor = new();
     private readonly DispatcherTimer _previewTimer = new();
     private readonly DispatcherTimer _saveTimer = new();
 
@@ -97,52 +99,69 @@ public partial class MainWindow : Window
     }
 
     private void InitializeUi()
-    {
-        for (var i = 1; i <= 12; i++)
         {
-            HotkeyComboBox.Items.Add($"F{i}");
-            CornerBoostHotkeyComboBox.Items.Add($"F{i}");
-        }
-        CornerBoostHotkeyComboBox.Items.Add("None");
+            for (var i = 1; i <= 12; i++)
+            {
+                HotkeyComboBox.Items.Add($"F{i}");
+                CornerBoostHotkeyComboBox.Items.Add($"F{i}");
+            }
+            CornerBoostHotkeyComboBox.Items.Add("None");
 
-        // Populate theme combo box
-        foreach (var theme in ThemeManager.Instance.AvailableThemes)
-        {
-            ThemeComboBox.Items.Add(theme.Name);
-        }
+            // Populate theme combo box
+            foreach (var theme in ThemeManager.Instance.AvailableThemes)
+            {
+                ThemeComboBox.Items.Add(theme.Name);
+            }
 
-        // Populate snow refresh rate combo box
-        var snowRates = new[] { "Выкл", "60 Гц", "120 Гц", "144 Гц", "165 Гц", "240 Гц" };
-        foreach (var rate in snowRates)
-        {
-            SnowComboBox.Items.Add(rate);
-        }
+            // Populate accent combo box
+            foreach (var accent in ThemeManager.AccentOptions)
+            {
+                AccentComboBox.Items.Add(accent);
+            }
 
-        // Populate snow color combo box
-        var snowColors = new[] { "Белый", "Голубой лед", "Золотой", "Фиолетовый", "Малиновый", "Изумрудный" };
-        foreach (var color in snowColors)
-        {
-            SnowColorComboBox.Items.Add(color);
-        }
+            // Populate snow refresh rate combo box
+            var snowRates = new[] { "Выкл", "30 Гц", "60 Гц", "120 Гц", "144 Гц", "165 Гц", "240 Гц", "360 Гц", "540 Гц" };
+            foreach (var rate in snowRates)
+            {
+                SnowComboBox.Items.Add(rate);
+            }
 
-        // Populate snow shape combo box
-        var snowShapes = new[] { "Снежинки", "Сердечки", "Звездочки", "Искры" };
-        foreach (var shape in snowShapes)
-        {
-            SnowShapeComboBox.Items.Add(shape);
-        }
+            // Populate snow color combo box
+            var snowColors = new[] { "Белый", "Голубой лед", "Золотой", "Фиолетовый", "Малиновый", "Изумрудный" };
+            foreach (var color in snowColors)
+            {
+                SnowColorComboBox.Items.Add(color);
+            }
 
-        // Populate snow scale combo box
-        var snowScales = new[] { "Мелкие (0.6x)", "Обычные (1.0x)", "Крупные (1.5x)", "Очень крупные (2.0x)" };
-        foreach (var scale in snowScales)
-        {
-            SnowScaleComboBox.Items.Add(scale);
-        }
+            // Populate snow shape combo box
+            var snowShapes = new[] { "Снежинки", "Сердечки", "Звездочки", "Искры" };
+            foreach (var shape in snowShapes)
+            {
+                SnowShapeComboBox.Items.Add(shape);
+            }
 
-        var settings = _viewModel.LoadSettings();
-        ApplySettingsToControls(settings);
+            // Populate snow direction combo box
+            var snowDirections = new[] { "Сверху вниз", "Снизу вверх", "Слева направо", "Справа налево", "По диагонали ↘" };
+            foreach (var dir in snowDirections)
+            {
+                SnowDirectionComboBox.Items.Add(dir);
+            }
 
-        GammaOneSlider.ValueChanged += (_, _) =>
+            // Populate snow scale combo box
+            var snowScales = new[] { "Мелкие (0.6x)", "Обычные (1.0x)", "Крупные (1.5x)", "Очень крупные (2.0x)" };
+            foreach (var scale in snowScales)
+            {
+                SnowScaleComboBox.Items.Add(scale);
+            }
+
+            var settings = _viewModel.LoadSettings();
+            ApplySettingsToControls(settings);
+
+            // Initialize system monitor
+            _systemMonitor.StatsUpdated += OnSystemStatsUpdated;
+            _systemMonitor.Start();
+
+            GammaOneSlider.ValueChanged += (_, _) =>
             OnGammaSliderChanged(GammaOneSlider, GammaOneTextBox, isFirstGamma: true);
         GammaTwoSlider.ValueChanged += (_, _) =>
             OnGammaSliderChanged(GammaTwoSlider, GammaTwoTextBox, isFirstGamma: false);
@@ -177,6 +196,9 @@ public partial class MainWindow : Window
             var themeIndex = ThemeManager.Instance.AvailableThemes.ToList().FindIndex(t => t.Key == settings.Theme);
             ThemeComboBox.SelectedIndex = themeIndex >= 0 ? themeIndex : 0;
 
+            var accentIndex = ThemeManager.AccentOptions.ToList().FindIndex(a => a == settings.AccentOverride);
+            AccentComboBox.SelectedIndex = accentIndex >= 0 ? accentIndex : 0;
+
             var snowIndex = Array.IndexOf(snowRates, settings.SnowRefreshRate);
             SnowComboBox.SelectedIndex = snowIndex >= 0 ? snowIndex : 1; // Default to "60 Гц"
 
@@ -189,11 +211,31 @@ public partial class MainWindow : Window
             var snowScaleIndex = Array.IndexOf(snowScales, GetSnowScaleDisplayName(settings.SnowScale));
             SnowScaleComboBox.SelectedIndex = snowScaleIndex >= 0 ? snowScaleIndex : 1; // Default to "Обычные (1.0x)"
 
+            var snowDirectionIndex = Array.IndexOf(snowDirections, settings.SnowDirection);
+            SnowDirectionComboBox.SelectedIndex = snowDirectionIndex >= 0 ? snowDirectionIndex : 0; // Default to "Сверху вниз"
+
+            SnowSpeedSlider.Value = settings.SnowSpeed;
+            SnowSpeedValueText.Text = $"{settings.SnowSpeed:F1}x";
+
+            SnowSwaySlider.Value = settings.SnowSway;
+            SnowSwayValueText.Text = settings.SnowSway <= 0 ? "Выкл" : $"{settings.SnowSway:F1}x";
+
             // Apply snow settings to canvas directly
             SnowCanvas.SetRefreshRate(settings.SnowRefreshRate);
             SnowCanvas.SetSnowColor(settings.SnowColor);
             SnowCanvas.SetSnowShape(settings.SnowShape);
             SnowCanvas.SetSnowScale(settings.SnowScale);
+            SnowCanvas.SetSnowDirection(Enum.Parse<SnowDirection>(settings.SnowDirection switch
+            {
+                "Сверху вниз" => "TopToBottom",
+                "Снизу вверх" => "BottomToTop",
+                "Слева направо" => "LeftToRight",
+                "Справа налево" => "RightToLeft",
+                "По диагонали ↘" => "DiagonalTopLeftToBottomRight",
+                _ => "TopToBottom"
+            }));
+            SnowCanvas.SetSnowSpeed(settings.SnowSpeed);
+            SnowCanvas.SetSnowSway(settings.SnowSway);
         }
 
         private static string GetSnowScaleDisplayName(double scale)
@@ -207,11 +249,12 @@ public partial class MainWindow : Window
             };
         }
 
-        private static readonly string[] snowRates = { "Выкл", "60 Гц", "120 Гц", "144 Гц", "165 Гц", "240 Гц" };
+        private static readonly string[] snowRates = { "Выкл", "30 Гц", "60 Гц", "120 Гц", "144 Гц", "165 Гц", "240 Гц", "360 Гц", "540 Гц" };
         private static readonly string[] snowColors = { "Белый", "Голубой лед", "Золотой", "Фиолетовый", "Малиновый", "Изумрудный" };
         private static readonly string[] snowShapes = { "Снежинки", "Сердечки", "Звездочки", "Искры" };
         private static readonly string[] snowScales = { "Мелкие (0.6x)", "Обычные (1.0x)", "Крупные (1.5x)", "Очень крупные (2.0x)" };
         private static readonly double[] snowScaleValues = { 0.6, 1.0, 1.5, 2.0 };
+        private static readonly string[] snowDirections = { "Сверху вниз", "Снизу вверх", "Слева направо", "Справа налево", "По диагонали ↘" };
 
     private void InitializeTray()
     {
@@ -323,6 +366,7 @@ public partial class MainWindow : Window
         _reapplyScheduler.Stop();
         _hotkeyManager.Dispose();
         _trayManager.Dispose();
+        _systemMonitor.Dispose();
         _viewModel.Dispose();
     }
 
@@ -524,6 +568,9 @@ public partial class MainWindow : Window
             var snowShape = SnowShapeComboBox.SelectedItem as string ?? "Снежинки";
             var snowScaleIndex = SnowScaleComboBox.SelectedIndex;
             var snowScale = (snowScaleIndex >= 0 && snowScaleIndex < snowScaleValues.Length) ? snowScaleValues[snowScaleIndex] : 1.0;
+            var snowDirection = SnowDirectionComboBox.SelectedItem as string ?? "Сверху вниз";
+            var snowSpeed = SnowSpeedSlider.Value;
+            var snowSway = SnowSwaySlider.Value;
             var cornerBoostHotkeyKey = CornerBoostHotkeyComboBox.SelectedItem as string ?? "None";
             var settings = _viewModel.CaptureSettings(
                 CtrlCheckBox.IsChecked == true,
@@ -535,10 +582,14 @@ public partial class MainWindow : Window
                 MinimizeToTrayCheckBox.IsChecked == true,
                 GammaLockCheckBox.IsChecked == true,
                 theme,
+                AccentComboBox.SelectedItem as string ?? "По теме",
                 snowRate,
                 snowColor,
                 snowShape,
                 snowScale,
+                snowDirection,
+                snowSpeed,
+                snowSway,
                 CornerBoostCtrlCheckBox.IsChecked == true,
                 CornerBoostAltCheckBox.IsChecked == true,
                 CornerBoostShiftCheckBox.IsChecked == true,
@@ -556,6 +607,24 @@ public partial class MainWindow : Window
 
         var theme = ThemeManager.Instance.AvailableThemes[ThemeComboBox.SelectedIndex];
         ThemeManager.Instance.ApplyTheme(theme.Key);
+        
+        // Сбрасываем акцент на "По теме" при смене темы
+        AccentComboBox.SelectedIndex = 0; // "По теме"
+        
+        InvalidateGammaCurve();
+        PersistSettingsFromUi();
+    }
+
+    private void AccentComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || AccentComboBox.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        var themeKey = ThemeManager.Instance.CurrentThemeKey;
+        var accentOverride = AccentComboBox.SelectedItem as string ?? "По теме";
+        ThemeManager.Instance.ApplyTheme(themeKey, accentOverride);
         
         InvalidateGammaCurve();
         PersistSettingsFromUi();
@@ -610,6 +679,55 @@ public partial class MainWindow : Window
             SnowCanvas.SetSnowScale(snowScaleValues[index]);
             PersistSettingsFromUi();
         }
+    }
+
+    private void SnowDirectionComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!IsLoaded || SnowDirectionComboBox.SelectedIndex < 0)
+        {
+            return;
+        }
+
+        var directionStr = SnowDirectionComboBox.SelectedItem as string ?? "Сверху вниз";
+        var direction = directionStr switch
+        {
+            "Сверху вниз" => SnowDirection.TopToBottom,
+            "Снизу вверх" => SnowDirection.BottomToTop,
+            "Слева направо" => SnowDirection.LeftToRight,
+            "Справа налево" => SnowDirection.RightToLeft,
+            "По диагонали ↘" => SnowDirection.DiagonalTopLeftToBottomRight,
+            _ => SnowDirection.TopToBottom
+        };
+        SnowCanvas.SetSnowDirection(direction);
+        PersistSettingsFromUi();
+    }
+
+    private void SnowSpeedSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        var speed = Math.Round(e.NewValue, 1);
+        SnowSpeedSlider.Value = speed;
+        SnowSpeedValueText.Text = $"{speed:F1}x";
+        SnowCanvas.SetSnowSpeed(speed);
+        PersistSettingsFromUi();
+    }
+
+    private void SnowSwaySlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        var sway = Math.Round(e.NewValue, 1);
+        SnowSwaySlider.Value = sway;
+        SnowSwayValueText.Text = sway <= 0 ? "Выкл" : $"{sway:F1}x";
+        SnowCanvas.SetSnowSway(sway);
+        PersistSettingsFromUi();
     }
 
     private void CornerBoostHotkeyComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -703,6 +821,37 @@ public partial class MainWindow : Window
         {
             Dispatcher.BeginInvoke(HideToTray, DispatcherPriority.Background);
         }
+
+        // Pause system monitor when minimized to tray
+        _systemMonitor.Pause();
+    }
+
+    private void OnSystemStatsUpdated(double cpu, double ram, double? gpu)
+    {
+        Dispatcher.BeginInvoke(() =>
+        {
+            if (!IsLoaded) return;
+
+            // Update CPU badge
+            CpuText.Text = $"CPU {cpu:F0}%";
+            CpuBar.Width = Math.Clamp(cpu / 100.0 * (CpuBadge.ActualWidth - 16), 0, CpuBadge.ActualWidth - 16);
+
+            // Update RAM badge
+            RamText.Text = $"RAM {ram:F0}%";
+            RamBar.Width = Math.Clamp(ram / 100.0 * (RamBadge.ActualWidth - 16), 0, RamBadge.ActualWidth - 16);
+
+            // Update GPU badge
+            if (gpu.HasValue)
+            {
+                GpuText.Text = $"GPU {gpu.Value:F0}%";
+                GpuBar.Width = Math.Clamp(gpu.Value / 100.0 * (GpuBadge.ActualWidth - 16), 0, GpuBadge.ActualWidth - 16);
+            }
+            else
+            {
+                GpuText.Text = "GPU N/A";
+                GpuBar.Width = 0;
+            }
+        });
     }
 
     private void SchedulePersistSettings()
@@ -1195,6 +1344,7 @@ public partial class MainWindow : Window
         Hide();
         ShowInTaskbar = false;
         _trayManager.ShowBalloon("Gamma Toggle", "Приложение свернуто в трей.");
+        _systemMonitor.Pause();
     }
 
     private void MinimizeToTaskbar()
@@ -1210,6 +1360,7 @@ public partial class MainWindow : Window
         WindowState = WindowState.Normal;
         Activate();
         ShowInTaskbar = true;
+        _systemMonitor.Resume();
     }
 
     private void GammaCurveCanvas_Loaded(object sender, RoutedEventArgs e)
