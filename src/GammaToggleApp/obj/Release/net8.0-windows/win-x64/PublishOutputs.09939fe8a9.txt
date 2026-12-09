@@ -1,0 +1,2 @@
+C:\Projects\GammaToggleApp\publish\singlefile\GammaToggleApp.pdb
+C:\Projects\GammaToggleApp\publish\singlefile\GammaToggleApp.exe

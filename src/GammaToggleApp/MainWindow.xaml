@@ -1,0 +1,785 @@
+<Window x:Class="GammaToggleApp.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:converters="clr-namespace:GammaToggleApp.Converters"
+        xmlns:controls="clr-namespace:GammaToggleApp.Controls"
+        Title="Gamma Toggle"
+        MinWidth="1240"
+        MinHeight="630"
+        ResizeMode="NoResize"
+        WindowStartupLocation="CenterScreen"
+        WindowStyle="None"
+        AllowsTransparency="False"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Display"
+        TextOptions.TextRenderingMode="ClearType"
+        SizeToContent="WidthAndHeight"
+        Style="{StaticResource NeonWindow}">
+    <WindowChrome.WindowChrome>
+        <WindowChrome GlassFrameThickness="0"
+                      CornerRadius="0"
+                      CaptionHeight="40"
+                      ResizeBorderThickness="0" />
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <converters:BoolToVisibilityConverter x:Key="BoolToVis" />
+        <converters:ActiveProfileGlowConverter x:Key="ActiveGlow" />
+        <DataTemplate x:Key="ProfileTileTemplate">
+            <Border Style="{StaticResource ProfileTileCard}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Vertical accent bar for active profile (left side) -->
+                    <Border x:Name="ActiveBar"
+                            Grid.Row="0"
+                            Grid.RowSpan="2"
+                            Width="3"
+                            Margin="0,2,10,2"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Stretch"
+                            CornerRadius="2"
+                            Background="{DynamicResource AccentAmberBrush}"
+                            Visibility="Collapsed" />
+
+                    <!-- Top row: Profile name + ACTIVE badge -->
+                    <StackPanel Grid.Row="0"
+                                Grid.Column="1"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Name}"
+                                   FontSize="13"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="Center" />
+                        <Border x:Name="ActiveBadge"
+                                Margin="10,0,0,0"
+                                Padding="8,2"
+                                VerticalAlignment="Center"
+                                Background="Transparent"
+                                BorderBrush="{DynamicResource AccentAmberBrush}"
+                                BorderThickness="1"
+                                CornerRadius="6"
+                                Visibility="Collapsed">
+                            <TextBlock FontSize="10"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentAmberBrush}"
+                                       Text="АКТИВЕН" />
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Bottom row: Compact parameter summary -->
+                    <TextBlock Grid.Row="1"
+                               Grid.Column="1"
+                               Margin="0,4,0,0"
+                               FontSize="11"
+                               Foreground="{DynamicResource TextMutedBrush}"
+                               Text="{Binding Subtitle}"
+                               TextTrimming="CharacterEllipsis" />
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsActive}" Value="True">
+                    <Setter TargetName="ActiveBar" Property="Visibility" Value="Visible" />
+                    <Setter TargetName="ActiveBadge" Property="Visibility" Value="Visible" />
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+
+        <Storyboard x:Key="NeonBorderSpinStoryboard" RepeatBehavior="Forever">
+            <DoubleAnimation Storyboard.TargetName="WindowBorderRotate"
+                             Storyboard.TargetProperty="Angle"
+                             From="0"
+                             To="360"
+                             Duration="{StaticResource NeonSpinDuration}" />
+        </Storyboard>
+    </Window.Resources>
+    <Window.Triggers>
+        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+            <BeginStoryboard Storyboard="{StaticResource NeonBorderSpinStoryboard}" />
+        </EventTrigger>
+    </Window.Triggers>
+
+    <Grid UseLayoutRounding="True" SnapsToDevicePixels="True">
+        <Border Background="{DynamicResource BgPanelBrush}"
+                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                BorderThickness="1"
+                CornerRadius="0"
+                ClipToBounds="True"
+                SnapsToDevicePixels="True">
+            <Grid>
+                <!-- Мягкое внутреннее янтарное кольцо -->
+                <Border Margin="4"
+                        BorderThickness="1"
+                        CornerRadius="11"
+                        IsHitTestVisible="False"
+                        SnapsToDevicePixels="True">
+                    <Border.BorderBrush>
+                        <LinearGradientBrush MappingMode="RelativeToBoundingBox">
+                            <LinearGradientBrush.RelativeTransform>
+                                <RotateTransform x:Name="WindowBorderRotate"
+                                                 CenterX="0.5"
+                                                 CenterY="0.5"
+                                                 Angle="0" />
+                            </LinearGradientBrush.RelativeTransform>
+                            <GradientStop Color="{DynamicResource AccentAmber}" Offset="0" />
+                            <GradientStop Color="{DynamicResource AccentAmberDim}" Offset="0.5" />
+                            <GradientStop Color="{DynamicResource AccentAmber}" Offset="1" />
+                        </LinearGradientBrush>
+                    </Border.BorderBrush>
+                </Border>
+
+                <Grid Margin="12,10,12,10">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="40" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- Monolithic Header Bar -->
+                    <Border Grid.Row="0"
+                            Background="{DynamicResource BgPanelBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="0,0,0,1"
+                            CornerRadius="0"
+                            MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <!-- Left Part: Status Indicator + Title + Version Badge -->
+                            <StackPanel Grid.Column="0"
+                                        Orientation="Horizontal"
+                                        VerticalAlignment="Center"
+                                        Margin="14,0,0,0">
+                                <Ellipse Width="8"
+                                         Height="8"
+                                         VerticalAlignment="Center"
+                                         Fill="{DynamicResource AccentAmberBrush}" />
+                                <TextBlock Margin="10,0,0,0"
+                                           VerticalAlignment="Center"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimaryBrush}"
+                                           Text="GAMMA TOGGLE" />
+                                <TextBlock Margin="8,0,0,0"
+                                           VerticalAlignment="Center"
+                                           FontSize="11"
+                                           Foreground="{DynamicResource TextMutedBrush}"
+                                           Text="v1.0" />
+                            </StackPanel>
+
+                            <!-- Right Part: Window Control Buttons -->
+                            <StackPanel Grid.Column="1"
+                                        Orientation="Horizontal"
+                                        HorizontalAlignment="Right"
+                                        VerticalAlignment="Center">
+                                <Button x:Name="HelpButton"
+                                        Width="42"
+                                        Height="39"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Content="?"
+                                        FontSize="14"
+                                        Foreground="{DynamicResource TextMutedBrush}"
+                                        ToolTip="Справка"
+                                        Click="HelpButton_Click"
+                                        WindowChrome.IsHitTestVisibleInChrome="True"
+                                        Cursor="Hand">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="btn"
+                                                    Background="Transparent"
+                                                    CornerRadius="0">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="btn" Property="Background" Value="{DynamicResource BgElevatedBrush}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                                <Button x:Name="MinimizeButton"
+                                        Width="42"
+                                        Height="39"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Content="—"
+                                        FontSize="14"
+                                        Foreground="{DynamicResource TextMutedBrush}"
+                                        ToolTip="Свернуть"
+                                        Click="HideToTrayButton_Click"
+                                        WindowChrome.IsHitTestVisibleInChrome="True"
+                                        Cursor="Hand">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="btn"
+                                                    Background="Transparent"
+                                                    CornerRadius="0">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="btn" Property="Background" Value="{DynamicResource BgElevatedBrush}" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                                <Button x:Name="CloseButton"
+                                        Width="42"
+                                        Height="39"
+                                        Background="Transparent"
+                                        BorderThickness="0"
+                                        Content="✕"
+                                        FontSize="14"
+                                        Foreground="{DynamicResource TextMutedBrush}"
+                                        ToolTip="Закрыть"
+                                        Click="TitleCloseButton_Click"
+                                        WindowChrome.IsHitTestVisibleInChrome="True"
+                                        Cursor="Hand">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Border x:Name="btn"
+                                                    Background="Transparent"
+                                                    CornerRadius="0">
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                            </Border>
+                                            <ControlTemplate.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter TargetName="btn" Property="Background" Value="#3B181E" />
+                                                    <Setter Property="Foreground" Value="#FF6B81" />
+                                                </Trigger>
+                                            </ControlTemplate.Triggers>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <!-- Main Content - 3 Columns -->
+                    <Grid Grid.Row="1" Margin="0,8,0,8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="315" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="350" />
+                        </Grid.ColumnDefinitions>
+
+                        <!-- COLUMN 1: Profiles + Global Hotkey -->
+                        <StackPanel Grid.Column="0">
+                            <GroupBox Style="{StaticResource NeonGroupBox}"
+                                      Header="Профили гаммы"
+                                      Padding="12">
+                                <StackPanel>
+                                     <Grid Margin="0,0,0,10">
+                                         <Grid.ColumnDefinitions>
+                                             <ColumnDefinition Width="*" />
+                                             <ColumnDefinition Width="Auto" />
+                                         </Grid.ColumnDefinitions>
+                                         <TextBlock Grid.Column="0"
+                                                    VerticalAlignment="Center"
+                                                    Foreground="{DynamicResource TextMutedBrush}"
+                                                    FontSize="11"
+                                                    Text="Пресеты гаммы" />
+                                        <StackPanel Grid.Column="1"
+                                                    Orientation="Horizontal"
+                                                    VerticalAlignment="Center">
+                                            <Button x:Name="AddProfileButton"
+                                                    Width="28"
+                                                    Height="28"
+                                                    ToolTip="Новый профиль"
+                                                    Content="+"
+                                                    FontSize="14"
+                                                    FontWeight="Bold"
+                                                    Foreground="{DynamicResource TextPrimaryBrush}"
+                                                    Background="Transparent"
+                                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                    BorderThickness="1"
+                                                    Cursor="Hand"
+                                                    Click="AddProfileButton_Click">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="btnBorder"
+                                                                Background="{TemplateBinding Background}"
+                                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                                CornerRadius="7"
+                                                                SnapsToDevicePixels="True">
+                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="btnBorder" Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
+                                                                <Setter TargetName="btnBorder" Property="Background" Value="{DynamicResource BgElevatedBrush}" />
+                                                                <Setter Property="Foreground" Value="{DynamicResource AccentAmberBrush}" />
+                                                            </Trigger>
+                                                             <Trigger Property="IsPressed" Value="True">
+                                                                 <Setter TargetName="btnBorder" Property="Opacity" Value="0.85" />
+                                                             </Trigger>
+                                                         </ControlTemplate.Triggers>
+                                                     </ControlTemplate>
+                                                 </Button.Template>
+                                             </Button>
+                                             <Button x:Name="DeleteProfileButton"
+                                                    Width="28"
+                                                    Height="28"
+                                                    Margin="6,0,0,0"
+                                                    ToolTip="Удалить"
+                                                    Content="✕"
+                                                    FontSize="12"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{DynamicResource TextMutedBrush}"
+                                                    Background="Transparent"
+                                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                    BorderThickness="1"
+                                                    Cursor="Hand"
+                                                    IsEnabled="{Binding CanDeleteProfile}"
+                                                    Click="DeleteProfileButton_Click">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="btnBorder"
+                                                                Background="{TemplateBinding Background}"
+                                                                BorderBrush="{TemplateBinding BorderBrush}"
+                                                                BorderThickness="{TemplateBinding BorderThickness}"
+                                                                CornerRadius="7"
+                                                                SnapsToDevicePixels="True">
+                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="btnBorder" Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
+                                                                <Setter TargetName="btnBorder" Property="Background" Value="{DynamicResource BgElevatedBrush}" />
+                                                                <Setter Property="Foreground" Value="{DynamicResource AccentAmberBrush}" />
+                                                            </Trigger>
+                                                            <Trigger Property="IsPressed" Value="True">
+                                                                <Setter TargetName="btnBorder" Property="Opacity" Value="0.85" />
+                                                            </Trigger>
+                                                             <Trigger Property="IsEnabled" Value="False">
+                                                                 <Setter Property="Opacity" Value="0.4" />
+                                                             </Trigger>
+                                                         </ControlTemplate.Triggers>
+                                                     </ControlTemplate>
+                                                 </Button.Template>
+                                             </Button>
+                                         </StackPanel>
+                                    </Grid>
+
+                                    <ListBox x:Name="ProfilesListBox"
+                                             SnapsToDevicePixels="True"
+                                             UseLayoutRounding="True"
+                                             MinHeight="200"
+                                             Style="{StaticResource ProfileTileListBox}"
+                                             ItemTemplate="{StaticResource ProfileTileTemplate}"
+                                             ItemsSource="{Binding Profiles}"
+                                             SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
+                                             SelectionChanged="ProfilesListBox_SelectionChanged"
+                                             MouseDoubleClick="ProfilesListBox_MouseDoubleClick">
+                                        <ListBox.ItemsPanel>
+                                            <ItemsPanelTemplate>
+                                                <controls:ProfileTilesPanel Columns="1" />
+                                            </ItemsPanelTemplate>
+                                        </ListBox.ItemsPanel>
+                                    </ListBox>
+                                </StackPanel>
+                            </GroupBox>
+
+                            <GroupBox Margin="0,10,0,0"
+                                      Style="{StaticResource NeonGroupBox}"
+                                      Header="Глобальный хоткей"
+                                      Padding="8">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource SubtitleText}"
+                                               Margin="0,0,0,4"
+                                               Text="Переключает гамму 1 и 2 в активном профиле." />
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <CheckBox x:Name="CtrlCheckBox" Style="{StaticResource NeonCheckBox}" Content="Ctrl" Margin="0,0,12,0" />
+                                        <CheckBox x:Name="AltCheckBox" Style="{StaticResource NeonCheckBox}" Content="Alt" Margin="0,0,12,0" />
+                                        <CheckBox x:Name="ShiftCheckBox" Style="{StaticResource NeonCheckBox}" Content="Shift" Margin="0,0,12,0" />
+                                        <CheckBox x:Name="WinCheckBox" Style="{StaticResource NeonCheckBox}" Content="Win" Margin="0,0,12,0" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="HotkeyComboBox"
+                                              Margin="0,2,0,0"
+                                              Style="{StaticResource NeonComboBox}" />
+
+                                    <TextBlock Style="{StaticResource SubtitleText}"
+                                               Margin="0,10,0,4"
+                                               Text="Включает/выключает Dark Corner Boost." />
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                                        <CheckBox x:Name="CornerBoostCtrlCheckBox" Style="{StaticResource NeonCheckBox}" Content="Ctrl" Margin="0,0,12,0" Checked="CornerBoostModifiers_Changed" Unchecked="CornerBoostModifiers_Changed" />
+                                        <CheckBox x:Name="CornerBoostAltCheckBox" Style="{StaticResource NeonCheckBox}" Content="Alt" Margin="0,0,12,0" Checked="CornerBoostModifiers_Changed" Unchecked="CornerBoostModifiers_Changed" />
+                                        <CheckBox x:Name="CornerBoostShiftCheckBox" Style="{StaticResource NeonCheckBox}" Content="Shift" Margin="0,0,12,0" Checked="CornerBoostModifiers_Changed" Unchecked="CornerBoostModifiers_Changed" />
+                                        <CheckBox x:Name="CornerBoostWinCheckBox" Style="{StaticResource NeonCheckBox}" Content="Win" Margin="0,0,12,0" Checked="CornerBoostModifiers_Changed" Unchecked="CornerBoostModifiers_Changed" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="CornerBoostHotkeyComboBox"
+                                              Margin="0,2,0,0"
+                                              Style="{StaticResource NeonComboBox}"
+                                              SelectionChanged="CornerBoostHotkeyComboBox_SelectionChanged" />
+                                </StackPanel>
+                            </GroupBox>
+                        </StackPanel>
+
+                        <!-- COLUMN 2: Profile Parameters -->
+                        <StackPanel Grid.Column="2">
+                            <GroupBox Style="{StaticResource NeonGroupBox}"
+                                      Header="Параметры профиля"
+                                      Padding="12">
+                                <StackPanel>
+                                     <!-- Название профиля -->
+                                     <TextBlock Margin="0,0,0,4"
+                                                Foreground="{DynamicResource TextMutedBrush}"
+                                                FontSize="11"
+                                                Text="Название профиля" />
+                                    <TextBox x:Name="ProfileNameTextBox"
+                                             Style="{StaticResource NeonTextBox}"
+                                             MaxLength="48"
+                                             LostFocus="ProfileNameTextBox_LostFocus"
+                                             PreviewKeyDown="ProfileNameTextBox_PreviewKeyDown" />
+
+                                     <!-- Гамма 1 - compact row -->
+                                     <Grid Margin="0,8,0,2">
+                                         <Grid.ColumnDefinitions>
+                                             <ColumnDefinition Width="Auto" />
+                                             <ColumnDefinition Width="Auto" />
+                                             <ColumnDefinition Width="*" />
+                                             <ColumnDefinition Width="100" />
+                                         </Grid.ColumnDefinitions>
+                                         <TextBlock Grid.Column="0"
+                                                    VerticalAlignment="Center"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{DynamicResource AccentAmberBrush}"
+                                                    Text="Гамма 1" />
+                                         <TextBlock x:Name="GammaOneExponentLabel"
+                                                    Grid.Column="1"
+                                                    Margin="8,0,8,0"
+                                                    VerticalAlignment="Center"
+                                                    FontSize="11"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{DynamicResource AccentAmberBrush}"
+                                                    Text="γ = 1.00" />
+                                        <Slider x:Name="GammaOneSlider"
+                                                Grid.Column="2"
+                                                VerticalAlignment="Center"
+                                                Style="{StaticResource NeonSlider}"
+                                                Minimum="1"
+                                                Maximum="400"
+                                                TickFrequency="10"
+                                                IsMoveToPointEnabled="True" />
+                                        <TextBox x:Name="GammaOneTextBox"
+                                                 Grid.Column="3"
+                                                 Style="{StaticResource NeonTextBox}"
+                                                 MaxLength="3"
+                                                 HorizontalContentAlignment="Center"
+                                                 LostFocus="GammaOneTextBox_LostFocus"
+                                                 PreviewKeyDown="GammaTextBox_PreviewKeyDown" />
+                                    </Grid>
+
+                                     <!-- Гамма 2 - compact row -->
+                                     <Grid Margin="0,2,0,2">
+                                         <Grid.ColumnDefinitions>
+                                             <ColumnDefinition Width="Auto" />
+                                             <ColumnDefinition Width="Auto" />
+                                             <ColumnDefinition Width="*" />
+                                             <ColumnDefinition Width="100" />
+                                         </Grid.ColumnDefinitions>
+                                         <TextBlock Grid.Column="0"
+                                                    VerticalAlignment="Center"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{DynamicResource AccentAmberBrush}"
+                                                    Text="Гамма 2" />
+                                         <TextBlock x:Name="GammaTwoExponentLabel"
+                                                    Grid.Column="1"
+                                                    Margin="8,0,8,0"
+                                                    VerticalAlignment="Center"
+                                                    FontSize="11"
+                                                    FontWeight="SemiBold"
+                                                    Foreground="{DynamicResource AccentAmberBrush}"
+                                                    Text="γ = 1.00" />
+                                        <Slider x:Name="GammaTwoSlider"
+                                                Grid.Column="2"
+                                                VerticalAlignment="Center"
+                                                Style="{StaticResource NeonSlider}"
+                                                Minimum="1"
+                                                Maximum="400"
+                                                TickFrequency="10"
+                                                IsMoveToPointEnabled="True" />
+                                        <TextBox x:Name="GammaTwoTextBox"
+                                                 Grid.Column="3"
+                                                 Style="{StaticResource NeonTextBox}"
+                                                 MaxLength="3"
+                                                 HorizontalContentAlignment="Center"
+                                                 LostFocus="GammaTwoTextBox_LostFocus"
+                                                 PreviewKeyDown="GammaTextBox_PreviewKeyDown" />
+                                    </Grid>
+
+                                    <!-- Checkboxes compact -->
+                                    <CheckBox x:Name="DarkCornerBoostCheckBox"
+                                              Margin="0,6,0,4"
+                                              Style="{StaticResource NeonCheckBox}"
+                                              Content="Dark Corner Boost (Black Equalizer)"
+                                              Checked="DarkCornerBoostCheckBox_Changed"
+                                              Unchecked="DarkCornerBoostCheckBox_Changed" />
+
+                                    <CheckBox x:Name="IsDefaultDesktopCheckBox"
+                                              Margin="0,6,0,4"
+                                              Style="{StaticResource NeonCheckBox}"
+                                              Content="Профиль по умолчанию (Рабочий стол)"
+                                              Checked="DefaultDesktopCheckBox_Changed"
+                                              Unchecked="DefaultDesktopCheckBox_Changed" />
+
+                                     <!-- Привязанные процессы -->
+                                     <TextBlock Margin="0,4,0,4"
+                                                Foreground="{DynamicResource TextMutedBrush}"
+                                                FontSize="11"
+                                                Text="Привязанные процессы (.exe, через запятую)" />
+                                    <Grid Margin="0,0,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="Auto" />
+                                        </Grid.ColumnDefinitions>
+                                        <TextBox x:Name="AttachedProcessesTextBox"
+                                                 Grid.Column="0"
+                                                 Style="{StaticResource NeonTextBox}"
+                                                 MaxLength="256"
+                                                 LostFocus="AttachedProcessesTextBox_LostFocus"
+                                                 PreviewKeyDown="AttachedProcessesTextBox_PreviewKeyDown" />
+                                        <Button Grid.Column="1"
+                                                Margin="6,0,0,0"
+                                                Style="{StaticResource NeonSecondaryButton}"
+                                                Content="Обзор..."
+                                                Width="75"
+                                                Click="BrowseProcessButton_Click" />
+                                        <Button Grid.Column="2"
+                                                Margin="6,0,0,0"
+                                                Style="{StaticResource NeonSecondaryButton}"
+                                                Content="Из запущенных..."
+                                                MinWidth="115"
+                                                Click="SelectRunningProcessButton_Click" />
+                                    </Grid>
+
+                                     <!-- Shadow Boost -->
+                                     <Grid Margin="0,6,0,0">
+                                         <Grid.ColumnDefinitions>
+                                             <ColumnDefinition Width="Auto" />
+                                             <ColumnDefinition Width="*" />
+                                             <ColumnDefinition Width="65" />
+                                         </Grid.ColumnDefinitions>
+                                         <TextBlock Grid.Column="0"
+                                                    VerticalAlignment="Center"
+                                                    Margin="0,0,8,0"
+                                                    Foreground="{DynamicResource TextMutedBrush}"
+                                                    FontSize="11"
+                                                    Text="Shadow Boost интенсивность (%)" />
+                                        <Slider x:Name="ShadowBoostSlider"
+                                                Grid.Column="1"
+                                                VerticalAlignment="Center"
+                                                MinWidth="120"
+                                                Style="{StaticResource NeonSlider}"
+                                                Minimum="0"
+                                                Maximum="100"
+                                                TickFrequency="10"
+                                                IsMoveToPointEnabled="True" />
+                                        <TextBox x:Name="ShadowBoostTextBox"
+                                                 Grid.Column="2"
+                                                 Style="{StaticResource NeonTextBox}"
+                                                 MaxLength="3"
+                                                 HorizontalContentAlignment="Center"
+                                                 LostFocus="ShadowBoostTextBox_LostFocus"
+                                                 PreviewKeyDown="ShadowBoostTextBox_PreviewKeyDown" />
+                                    </Grid>
+
+                                    <!-- Активировать профиль -->
+                                    <Button x:Name="ActivateProfileButton"
+                                            Margin="0,10,0,0"
+                                            HorizontalAlignment="Stretch"
+                                            Style="{StaticResource NeonSecondaryButton}"
+                                            Content="Активировать профиль"
+                                            Click="ActivateProfileButton_Click" />
+                                </StackPanel>
+                            </GroupBox>
+                        </StackPanel>
+
+                        <!-- COLUMN 3: Gamma Curve + Settings + Status -->
+                        <StackPanel Grid.Column="4">
+                            <!-- Кривая гаммы (155px) -->
+                            <Border x:Name="GammaCurveCard"
+                                    Margin="0,0,0,10"
+                                    Padding="10,8"
+                                    Background="{DynamicResource BgDarkBrush}"
+                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="12"
+                                    Height="155"
+                                    SnapsToDevicePixels="True">
+                                <Grid>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="*" />
+                                    </Grid.RowDefinitions>
+
+                                    <TextBlock Grid.Row="0"
+                                               Margin="0,0,0,6"
+                                               FontSize="11"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AccentAmberBrush}"
+                                               Text="Кривая гаммы" />
+
+                                    <Canvas x:Name="GammaCurveCanvas"
+                                            Grid.Row="1"
+                                            ClipToBounds="True"
+                                            Loaded="GammaCurveCanvas_Loaded"
+                                            SizeChanged="GammaCurveCanvas_SizeChanged" />
+                                </Grid>
+                            </Border>
+
+                            <!-- Настройки -->
+                            <GroupBox Margin="0,0,0,10"
+                                      Style="{StaticResource NeonGroupBox}"
+                                      Header="Настройки"
+                                      Padding="12">
+                                <StackPanel>
+                                    <TextBlock Margin="0,0,0,4"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               FontSize="11"
+                                               Text="Тема оформления" />
+                                    <ComboBox x:Name="ThemeComboBox"
+                                              Margin="0,0,0,8"
+                                              Style="{StaticResource NeonComboBox}"
+                                              SelectionChanged="ThemeComboBox_SelectionChanged" />
+                                    <TextBlock Margin="0,8,0,4"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               FontSize="11"
+                                               Text="Фоновый снег (FPS)" />
+                                    <ComboBox x:Name="SnowComboBox"
+                                              Margin="0,0,0,8"
+                                              Style="{StaticResource NeonComboBox}"
+                                              SelectionChanged="SnowComboBox_SelectionChanged" />
+                                     <TextBlock Margin="0,8,0,4"
+                                                Foreground="{DynamicResource TextMutedBrush}"
+                                                FontSize="11"
+                                                Text="Цвет снега" />
+                                     <ComboBox x:Name="SnowColorComboBox"
+                                               Margin="0,0,0,8"
+                                               Style="{StaticResource NeonComboBox}"
+                                               SelectionChanged="SnowColorComboBox_SelectionChanged" />
+                                      <TextBlock Margin="0,8,0,4"
+                                                 Foreground="{DynamicResource TextMutedBrush}"
+                                                 FontSize="11"
+                                                 Text="Форма частиц" />
+                                      <ComboBox x:Name="SnowShapeComboBox"
+                                                Margin="0,0,0,8"
+                                                Style="{StaticResource NeonComboBox}"
+                                                SelectionChanged="SnowShapeComboBox_SelectionChanged" />
+                                      <TextBlock Margin="0,8,0,4"
+                                                 Foreground="{DynamicResource TextMutedBrush}"
+                                                 FontSize="11"
+                                                 Text="Размер частиц" />
+                                      <ComboBox x:Name="SnowScaleComboBox"
+                                                Margin="0,0,0,8"
+                                                Style="{StaticResource NeonComboBox}"
+                                                SelectionChanged="SnowScaleComboBox_SelectionChanged" />
+                                     <CheckBox x:Name="MinimizeToTrayCheckBox"
+                                              Margin="0,0,0,8"
+                                              Style="{StaticResource NeonCheckBox}"
+                                              Content="Сворачивать в трей при сворачивании"
+                                              Checked="BehaviorSetting_Changed"
+                                              Unchecked="BehaviorSetting_Changed" />
+                                    <CheckBox x:Name="AutostartCheckBox"
+                                              Margin="0,0,0,8"
+                                              Style="{StaticResource NeonCheckBox}"
+                                              Content="Запускать при включении компьютера"
+                                              Checked="BehaviorSetting_Changed"
+                                              Unchecked="BehaviorSetting_Changed" />
+                                    <CheckBox x:Name="GammaLockCheckBox"
+                                              Style="{StaticResource NeonCheckBox}"
+                                              Content="Gamma Lock (защита от сброса гаммы играми)"
+                                              IsChecked="True"
+                                              Checked="BehaviorSetting_Changed"
+                                              Unchecked="BehaviorSetting_Changed" />
+                                </StackPanel>
+                            </GroupBox>
+
+                            <!-- Статус - растягивается -->
+                            <Border Style="{StaticResource StatusPanel}"
+                                    VerticalAlignment="Stretch">
+                                <StackPanel>
+                                    <TextBlock FontWeight="SemiBold"
+                                               Foreground="{DynamicResource AccentAmberBrush}"
+                                               Text="Статус" />
+                                    <TextBlock x:Name="StatusTextBlock"
+                                               Margin="0,8,0,0"
+                                               Foreground="{DynamicResource TextPrimaryBrush}"
+                                               Text="Неактивно"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Bottom Action Bar -->
+                    <Grid Grid.Row="2" Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="SaveProfileButton"
+                                Grid.Column="0"
+                                Height="36"
+                                Style="{StaticResource NeonButton}"
+                                Content="Сохранить"
+                                Click="SaveProfileButton_Click" />
+                        <Button x:Name="ApplyButton"
+                                Grid.Column="2"
+                                Height="36"
+                                Style="{StaticResource NeonSecondaryButton}"
+                                Content="Применить"
+                                Click="ApplyButton_Click" />
+                        <Button Grid.Column="4"
+                                x:Name="ResetGammaButton"
+                                Height="36"
+                                Style="{StaticResource NeonSecondaryButton}"
+                                Content="Сброс γ=1"
+                                Click="ResetGammaButton_Click" />
+                        <Button Grid.Column="6"
+                                x:Name="HideToTrayButton"
+                                Height="36"
+                                Style="{StaticResource NeonSecondaryButton}"
+                                Content="В трей"
+                                ToolTip="Скрыть в трей"
+                                Click="HideToTrayButton_Click" />
+                    </Grid>
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- Snow Overlay - covers entire window, on top -->
+        <controls:SnowOverlayCanvas x:Name="SnowCanvas"
+                                    Grid.RowSpan="99"
+                                    Grid.ColumnSpan="99"
+                                    Panel.ZIndex="999"
+                                    IsHitTestVisible="False"
+                                    SnowEnabled="True"
+                                    RefreshRate="{Binding SnowRefreshRate, Mode=OneWay}" />
+    </Grid>
+</Window>

@@ -1,0 +1,197 @@
+using System.IO;
+using System.Text.Json;
+using GammaToggleApp.Models;
+
+namespace GammaToggleApp.Services;
+
+public sealed class SettingsService
+{
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = true,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    };
+
+    private readonly string _settingsPath;
+
+    public SettingsService()
+    {
+        _settingsPath = ResolveSettingsPath();
+    }
+
+    public static string ResolveSettingsPath()
+    {
+        var baseDir = AppContext.BaseDirectory;
+        var portableMarker = Path.Combine(baseDir, "portable.txt");
+        var localSettings = Path.Combine(baseDir, "settings.json");
+
+        if (File.Exists(portableMarker) || File.Exists(localSettings))
+        {
+            return localSettings;
+        }
+
+        var folder = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            "GammaToggleApp");
+        Directory.CreateDirectory(folder);
+        return Path.Combine(folder, "settings.json");
+    }
+
+    public string SettingsFilePath => _settingsPath;
+
+    public AppSettings Load()
+    {
+        if (!File.Exists(_settingsPath))
+        {
+            return CreateDefaultSettings();
+        }
+
+        try
+        {
+            var json = File.ReadAllText(_settingsPath);
+            var settings = JsonSerializer.Deserialize<AppSettings>(json, JsonOptions) ?? CreateDefaultSettings();
+            return Normalize(settings);
+        }
+        catch
+        {
+            return CreateDefaultSettings();
+        }
+    }
+
+    public void Save(AppSettings settings)
+    {
+        var normalized = Normalize(settings);
+        var json = JsonSerializer.Serialize(normalized, JsonOptions);
+        File.WriteAllText(_settingsPath, json);
+    }
+
+    private static AppSettings CreateDefaultSettings()
+    {
+        var game = new GammaProfile
+        {
+            Name = "Игра",
+            GammaOne = GammaValues.DefaultGammaOne,
+            GammaTwo = GammaValues.DefaultGammaTwo,
+            UseFirstGamma = true
+        };
+        return new AppSettings
+        {
+            Profiles = [game],
+            ActiveProfileId = game.Id
+        };
+    }
+
+    private static AppSettings Normalize(AppSettings settings)
+    {
+        MigrateLegacyProfiles(settings);
+
+        var useLegacyGammaScale = settings.SettingsSchemaVersion < 2;
+
+        var profiles = settings.Profiles
+            .Select(p => NormalizeProfile(p, useLegacyGammaScale))
+            .ToList();
+
+        if (profiles.Count == 0)
+        {
+            profiles.Add(new GammaProfile
+            {
+                Name = "Игра",
+                GammaOne = GammaValues.DefaultGammaOne,
+                GammaTwo = GammaValues.DefaultGammaTwo,
+                UseFirstGamma = true
+            });
+        }
+
+        var activeId = settings.ActiveProfileId;
+        if (profiles.All(p => p.Id != activeId))
+        {
+            activeId = profiles[0].Id;
+        }
+
+        return new AppSettings
+        {
+            SettingsSchemaVersion = 2,
+            Profiles = profiles,
+            ActiveProfileId = activeId,
+            HotkeyKey = string.IsNullOrWhiteSpace(settings.HotkeyKey) ? "F9" : settings.HotkeyKey,
+            UseCtrl = settings.UseCtrl,
+            UseAlt = settings.UseAlt,
+            UseShift = settings.UseShift,
+            UseWin = settings.UseWin,
+            Autostart = settings.Autostart,
+            MinimizeToTray = settings.MinimizeToTray,
+            GammaLockEnabled = settings.GammaLockEnabled,
+            Theme = string.IsNullOrWhiteSpace(settings.Theme) ? "SKELP Amber" : settings.Theme,
+            SnowRefreshRate = string.IsNullOrWhiteSpace(settings.SnowRefreshRate) ? "60 Гц" : settings.SnowRefreshRate,
+            SnowColor = string.IsNullOrWhiteSpace(settings.SnowColor) ? "Белый" : settings.SnowColor,
+            SnowShape = string.IsNullOrWhiteSpace(settings.SnowShape) ? "Снежинки" : settings.SnowShape,
+            SnowScale = settings.SnowScale <= 0 ? 1.0 : Math.Clamp(settings.SnowScale, 0.5, 2.5),
+            CornerBoostHotkeyKey = string.IsNullOrWhiteSpace(settings.CornerBoostHotkeyKey) ? "None" : settings.CornerBoostHotkeyKey,
+            CornerBoostUseCtrl = settings.CornerBoostUseCtrl,
+            CornerBoostUseAlt = settings.CornerBoostUseAlt,
+            CornerBoostUseShift = settings.CornerBoostUseShift,
+            CornerBoostUseWin = settings.CornerBoostUseWin
+        };
+    }
+
+    private static GammaProfile NormalizeProfile(GammaProfile p, bool useLegacyGammaScale)
+    {
+        var gammaOne = p.GammaOne;
+        var gammaTwo = p.GammaTwo;
+
+        if (gammaOne <= 0 && gammaTwo <= 0 && p.GammaValue > 0)
+        {
+            gammaOne = p.GammaValue;
+            gammaTwo = GammaValues.DefaultGammaTwo;
+        }
+
+        if (gammaOne <= 0)
+        {
+            gammaOne = GammaValues.DefaultGammaOne;
+        }
+
+        if (gammaTwo <= 0)
+        {
+            gammaTwo = GammaValues.DefaultGammaTwo;
+        }
+
+        if (useLegacyGammaScale)
+        {
+            gammaOne = GammaValues.MigrateLegacyHundredths(gammaOne);
+            gammaTwo = GammaValues.MigrateLegacyHundredths(gammaTwo);
+        }
+        else
+        {
+            gammaOne = GammaValues.Clamp(gammaOne);
+            gammaTwo = GammaValues.Clamp(gammaTwo);
+        }
+
+        return new GammaProfile
+        {
+            Id = p.Id == Guid.Empty ? Guid.NewGuid() : p.Id,
+            Name = string.IsNullOrWhiteSpace(p.Name) ? "Профиль" : p.Name.Trim(),
+            GammaOne = gammaOne,
+            GammaTwo = gammaTwo,
+            UseFirstGamma = p.UseFirstGamma
+        };
+    }
+
+    private static void MigrateLegacyProfiles(AppSettings settings)
+    {
+        if (settings.Profiles.Count > 0)
+        {
+            return;
+        }
+
+        var first = new GammaProfile
+        {
+            Name = "Профиль 1",
+            GammaOne = settings.GammaOne > 0 ? settings.GammaOne : GammaValues.DefaultGammaOne,
+            GammaTwo = settings.GammaTwo > 0 ? settings.GammaTwo : GammaValues.DefaultGammaTwo,
+            UseFirstGamma = settings.IsFirstProfileActive
+        };
+
+        settings.Profiles = [first];
+        settings.ActiveProfileId = first.Id;
+    }
+}
