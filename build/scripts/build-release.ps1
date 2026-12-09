@@ -56,12 +56,13 @@ $msiSourceExe = $finalPortable
 $msiOut = Join-Path $releaseDir "GammaToggleApp-Setup.msi"
 
 Write-Host "Building MSI directly..." -ForegroundColor Yellow
-& wix build -arch x64 -ext WixUIExtension `
-    -d "GammaToggleAppExe=$msiSourceExe" `
+Set-Location $installerDir
+& wix build -ext WixToolset.UI.wixext -arch x64 -d "GammaToggleAppExe=$msiSourceExe" `
     -o $msiOut `
     (Join-Path $installerDir "Package.wxs"),
     (Join-Path $installerDir "Folders.wxs"),
     (Join-Path $installerDir "Components.wxs")
+Set-Location $repoRoot
 
 if ($LASTEXITCODE -ne 0) {
     throw "WiX build failed with exit code $LASTEXITCODE"

@@ -1,12 +1,39 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package Name="GammaToggleApp"
            Manufacturer="GammaToggleApp"
            Version="1.0.0"
            UpgradeCode="a1b2c3d4-e5f6-7890-abcd-ef1234567890"
-           Scope="perMachine">
+           Scope="perMachine"
+           InstallerVersion="500"
+           Compressed="yes"
+           Codepage="65001">
     <MajorUpgrade DowngradeErrorMessage="A newer version of GammaToggleApp is already installed." />
     <MediaTemplate EmbedCab="yes" />
+
+    <!-- UI Configuration -->
+    <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+
+    <!-- License file -->
+    <WixVariable Id="WixUILicenseRtf" Value="License.rtf" />
+
+    <!-- Launch application after install -->
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Launch Gamma Toggle" />
+    <CustomAction Id="LaunchApplication"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="GammaToggleApp.exe"
+                  Return="asyncNoWait"
+                  Impersonate="yes" />
+    <UI>
+      <Publish Dialog="ExitDialog"
+               Control="Finish"
+               Event="DoAction"
+               Value="LaunchApplication"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1" />
+    </UI>
+
     <Feature Id="MainFeature" Title="GammaToggleApp" Level="1">
       <ComponentGroupRef Id="MainComponents" />
     </Feature>
