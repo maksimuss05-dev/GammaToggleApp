@@ -20,6 +20,7 @@ public sealed class ProfileItemViewModel : INotifyPropertyChanged
     public ProfileItemViewModel(GammaProfile profile, bool isActive)
     {
         Id = profile.Id;
+        BassLevel = profile.BassLevel;
         _name = profile.Name;
         _gammaOne = profile.GammaOne;
         _gammaTwo = profile.GammaTwo;
@@ -33,6 +34,8 @@ public sealed class ProfileItemViewModel : INotifyPropertyChanged
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    public int BassLevel { get; set; }
 
     public Guid Id { get; }
 
@@ -223,6 +226,7 @@ public sealed class ProfileItemViewModel : INotifyPropertyChanged
             Blue = Color.Blue,
             ShadowContrast = Color.ShadowContrast,
             IsDefaultDesktop = IsDefaultDesktop,
+            BassLevel = BassLevel,
             AttachedProcesses = AttachedProcesses.Trim()
         };
 

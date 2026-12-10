@@ -7,7 +7,7 @@ namespace GammaToggleApp.Controls;
 
 public sealed class AdaptiveLayout : Decorator
 {
-    private const double MinimumContentWidth = 900;
+    private const double MinimumContentWidth = 1105; // Workspace plus navigation and gutter.
     private const double MinimumContentHeight = 200;
 
     private static readonly DependencyProperty ScaleProperty = DependencyProperty.Register(

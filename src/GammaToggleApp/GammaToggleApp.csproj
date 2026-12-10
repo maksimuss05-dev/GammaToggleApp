@@ -6,13 +6,17 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>Assets/GT.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- WPF starts through App.xaml, so PerMonitorV2 is declared in the manifest before WPF creates any HWND. -->
     <NoWarn>$(NoWarn);WFAC010</NoWarn>
-    <Version>1.2.0</Version>
-    <AssemblyVersion>1.2.0</AssemblyVersion>
-    <FileVersion>1.2.0</FileVersion>
+    <Version>1.3.0</Version>
+    <AssemblyVersion>1.3.0</AssemblyVersion>
+    <FileVersion>1.3.0</FileVersion>
     <Authors>MaksiMuss05</Authors>
     <Description>Утилита для быстрого переключения и настройки гаммы монитора в Windows</Description>
   </PropertyGroup>
+  <ItemGroup>
+    <Resource Include="Assets/*.ico" />
+  </ItemGroup>
 </Project>

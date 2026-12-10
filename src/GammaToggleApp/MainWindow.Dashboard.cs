@@ -97,6 +97,7 @@ public partial class MainWindow
 
         _selectedDisplay = choice.Display;
         _viewModel.ConfigureDisplays(_displays, _selectedDisplay?.DeviceName, topologyChanged);
+        ShowReticle();
     }
 
     private void TargetMonitorComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -107,6 +108,7 @@ public partial class MainWindow
         }
 
         _selectedDisplay = choice.Display;
+        ShowReticle();
         _viewModel.ConfigureDisplays(_displays, _selectedDisplay?.DeviceName, topologyChanged: false);
         _viewModel.ApplyCurrentGamma();
         SchedulePersistSettings();

@@ -1,87 +1,84 @@
-# Builds both the portable executable and the MSI installer for GammaToggleApp
-$ErrorActionPreference = "Stop"
+# Build the standalone application and the branded Windows Installer package.
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+$repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
+$installerDir = Join-Path $repoRoot 'build\installer'
+$releaseDir = Join-Path $repoRoot 'release'
+$project = Join-Path $repoRoot 'src\GammaToggleApp\GammaToggleApp.csproj'
+$iconPath = Join-Path $repoRoot 'src\GammaToggleApp\Assets\GT.ico'
+$version = [version]([xml](Get-Content -Raw $project)).Project.PropertyGroup.Version
 
-$repoRoot = Split-Path -Parent $PSScriptRoot
-$repoRoot = Split-Path -Parent $repoRoot
-$project = Join-Path $repoRoot "src\GammaToggleApp\GammaToggleApp.csproj"
-$releaseDir = Join-Path $repoRoot "release"
-$installerDir = Join-Path $repoRoot "build\installer"
-
-Write-Host "=== GammaToggleApp Release Build ===" -ForegroundColor Cyan
-Write-Host "Repo root: $repoRoot"
-Write-Host "Release dir: $releaseDir"
-Write-Host ""
-
-# Clean the release directory
-Write-Host "Cleaning release directory..." -ForegroundColor Yellow
-Remove-Item -Recurse -Force $releaseDir\* -ErrorAction Ignore
-if (-not (Test-Path $releaseDir)) {
-    New-Item -ItemType Directory -Path $releaseDir | Out-Null
+function New-GtBanner([string]$fileName, [int]$height) {
+    $bitmap = [Drawing.Bitmap]::new(493, $height, [Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    $graphics = [Drawing.Graphics]::FromImage($bitmap)
+    # Read the original PNG frame: GDI+ Icon.ToBitmap can misread PNG-compressed ICOs.
+    $ico = [IO.File]::ReadAllBytes($iconPath)
+    $frames = [BitConverter]::ToUInt16($ico, 4)
+    $imageStream = $null
+    for ($i = 0; $i -lt $frames; $i++) {
+        $entry = 6 + 16 * $i
+        if ($ico[$entry] -eq 0 -and $ico[$entry + 1] -eq 0) {
+            $length = [BitConverter]::ToInt32($ico, $entry + 8)
+            $offset = [BitConverter]::ToInt32($ico, $entry + 12)
+            $imageStream = [IO.MemoryStream]::new($ico, $offset, $length, $false)
+            break
+        }
+    }
+    if (!$imageStream) { throw 'GT.ico must contain a 256px PNG frame.' }
+    $logo = [Drawing.Image]::FromStream($imageStream)
+    $frame = [Drawing.Pen]::new([Drawing.ColorTranslator]::FromHtml('#38566B'))
+    $accent = [Drawing.Drawing2D.LinearGradientBrush]::new(
+        [Drawing.Rectangle]::new(0, 0, 493, $height),
+        [Drawing.ColorTranslator]::FromHtml('#80FFF2'), [Drawing.ColorTranslator]::FromHtml('#AE88FF'), 0)
+    $font = [Drawing.Font]::new('Segoe UI', 13, [Drawing.FontStyle]::Bold, [Drawing.GraphicsUnit]::Pixel)
+    try {
+        $graphics.Clear([Drawing.ColorTranslator]::FromHtml('#101216'))
+        $graphics.SmoothingMode = 'AntiAlias'
+        $graphics.InterpolationMode = 'HighQualityBicubic'
+        $graphics.PixelOffsetMode = 'HighQuality'
+        $graphics.TextRenderingHint = 'AntiAliasGridFit'
+        $graphics.DrawRectangle($frame, 0, 0, 492, ($height - 1))
+        if ($height -eq 312) {
+            # WiX reserves the right side for localized, accessible native text.
+            $graphics.DrawLine($frame, 166, 16, 166, 296)
+            $graphics.DrawImage($logo, [Drawing.Rectangle]::new(34, 69, 100, 100))
+            $graphics.DrawString("GAMMA TOGGLE v$($version.ToString(2))", $font, [Drawing.Brushes]::WhiteSmoke, 18, 186)
+            $graphics.FillRectangle($accent, 19, 216, 128, 2)
+            $graphics.DrawBezier($frame, 10, 290, 65, 289, 79, 236, 153, 230)
+        } else {
+            $graphics.DrawImage($logo, [Drawing.Rectangle]::new(436, 8, 42, 42))
+            $graphics.FillRectangle($accent, 0, ($height - 2), 493, 2)
+        }
+        $bitmap.Save((Join-Path $installerDir $fileName), [Drawing.Imaging.ImageFormat]::Bmp)
+    } finally {
+        $font.Dispose()
+        $accent.Dispose()
+        $frame.Dispose()
+        $logo.Dispose()
+        $imageStream.Dispose()
+        $graphics.Dispose()
+        $bitmap.Dispose()
+    }
 }
 
-# Build portable executable (self-contained single-file)
-Write-Host ""
-Write-Host "Building portable executable..." -ForegroundColor Cyan
-dotnet publish $project `
-    -c Release `
-    -r win-x64 `
-    --self-contained true `
-    -p:PublishSingleFile=true `
-    -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:EnableCompressionInSingleFile=true `
-    -o $releaseDir
+[void][IO.Directory]::CreateDirectory($releaseDir)
+dotnet publish $project -c Release -r win-x64 --self-contained true `
+    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+    -p:EnableCompressionInSingleFile=true -o $releaseDir
+if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
+$portableExe = Join-Path $releaseDir 'GammaToggleApp-Portable.exe'
+Move-Item -LiteralPath (Join-Path $releaseDir 'GammaToggleApp.exe') -Destination $portableExe -Force
 
-if ($LASTEXITCODE -ne 0) {
-    throw "Portable build failed with exit code $LASTEXITCODE"
+New-GtBanner 'banner_dialog.bmp' 312
+New-GtBanner 'banner_top.bmp' 58
+$msi = Join-Path $releaseDir 'GammaToggleApp-Setup.msi'
+Push-Location -LiteralPath $installerDir
+try {
+    $wixVersion = (wix --version).Split('+')[0].Trim()
+    wix build -ext "WixToolset.UI.wixext/$wixVersion" -arch x64 -culture ru-RU -loc Installer.ru-RU.wxl `
+        -d "GammaToggleAppExe=$portableExe" -o $msi Package.wxs Folders.wxs Components.wxs
+    if ($LASTEXITCODE -ne 0) { throw "WiX build failed ($LASTEXITCODE)" }
+} finally {
+    Pop-Location
 }
-
-# Rename the portable exe to match expected naming
-$portableExe = Join-Path $releaseDir "GammaToggleApp.exe"
-$finalPortable = Join-Path $releaseDir "GammaToggleApp-Portable.exe"
-if (Test-Path $finalPortable) {
-    Remove-Item -Force $finalPortable -ErrorAction Ignore
-}
-if (Test-Path $portableExe) {
-    Move-Item -Path $portableExe -Destination $finalPortable -Force
-    Write-Host "Portable executable created: $finalPortable" -ForegroundColor Green
-} else {
-    throw "Portable executable not found at $portableExe"
-}
-
-# Build MSI installer using WiX v4+ (direct build to MSI)
-Write-Host ""
-Write-Host "Building MSI installer..." -ForegroundColor Cyan
-
-$msiSourceExe = $finalPortable
-$msiOut = Join-Path $releaseDir "GammaToggleApp-Setup.msi"
-
-Write-Host "Building MSI directly..." -ForegroundColor Yellow
-Set-Location $installerDir
-& wix build -ext WixToolset.UI.wixext -arch x64 -d "GammaToggleAppExe=$msiSourceExe" `
-    -o $msiOut `
-    (Join-Path $installerDir "Package.wxs"),
-    (Join-Path $installerDir "Folders.wxs"),
-    (Join-Path $installerDir "Components.wxs")
-Set-Location $repoRoot
-
-if ($LASTEXITCODE -ne 0) {
-    throw "WiX build failed with exit code $LASTEXITCODE"
-}
-
-Write-Host ""
-Write-Host "=== Build Complete ===" -ForegroundColor Green
-Write-Host "Portable: $finalPortable"
-Write-Host "MSI:      $msiOut"
-
-# Verify files exist
-if ((Test-Path -LiteralPath $finalPortable -PathType Leaf) -and (Test-Path -LiteralPath $msiOut -PathType Leaf)) {
-    $portableSize = (Get-Item $finalPortable).Length / 1MB
-    $msiSize = (Get-Item $msiOut).Length / 1MB
-    Write-Host ""
-    Write-Host "File sizes:" -ForegroundColor Cyan
-    Write-Host ("  GammaToggleApp-Portable.exe: {0:N1} MB" -f $portableSize)
-    Write-Host ("  GammaToggleApp-Setup.msi:    {0:N1} MB" -f $msiSize)
-    exit 0
-} else {
-    throw "One or more output files missing!"
-}
+Write-Host "MSI: $msi"

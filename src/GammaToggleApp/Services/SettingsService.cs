@@ -134,7 +134,10 @@ public sealed class SettingsService
             Autostart = settings.Autostart,
             MinimizeToTray = settings.MinimizeToTray,
             GammaLockEnabled = settings.GammaLockEnabled,
+            SmoothGammaTransition = settings.SmoothGammaTransition,
             ShowGameOsd = settings.ShowGameOsd,
+            Crosshair = settings.Crosshair ?? new(),
+            GameAudio = settings.GameAudio ?? new(),
             Osd = settings.Osd?.Normalize() ?? new(),
             TargetMonitorId = string.IsNullOrWhiteSpace(settings.TargetMonitorId) ? null : settings.TargetMonitorId,
             WindowPlacement = settings.WindowPlacement is { } placement && placement.IsValid() ? placement : null,
@@ -204,6 +207,7 @@ public sealed class SettingsService
             Blue = color.Blue,
             ShadowContrast = color.ShadowContrast,
             IsDefaultDesktop = p.IsDefaultDesktop,
+            BassLevel = Math.Clamp(p.BassLevel, 0, 4),
             AttachedProcesses = p.AttachedProcesses?.Trim() ?? string.Empty
         };
     }

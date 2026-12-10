@@ -3,28 +3,28 @@
   <Fragment>
     <ComponentGroup Id="MainComponents" Directory="INSTALLFOLDER">
       <Component Id="MainExecutable" Guid="b2c3d4e5-f6a7-8901-bcde-f23456789012">
-        <File Id="GammaToggleAppExe" Source="$(var.GammaToggleAppExe)" KeyPath="yes" />
+        <File Id="GammaToggleAppExe" Name="GammaToggleApp.exe" Source="$(var.GammaToggleAppExe)" KeyPath="yes" />
       </Component>
-      <Component Id="StartMenuShortcut" Guid="c3d4e5f6-a7b8-9012-cdef-345678901234" Directory="APPLICATIONMENU">
+      <Component Id="StartMenuShortcut" Guid="c3d4e5f6-a7b8-9012-cdef-345678901234" Directory="AppMenuFolder" Condition="INSTALL_STARTMENU_SHORTCUT = 1">
         <Shortcut Id="StartMenuShortcut"
                   Name="GammaToggleApp"
                   Description="System-wide gamma toggle with profiles"
-                  Target="[#GammaToggleAppExe]"
+                  Target="[INSTALLFOLDER]GammaToggleApp.exe"
                   WorkingDirectory="INSTALLFOLDER" />
-        <RemoveFolder Id="APPLICATIONMENU" On="uninstall" />
+        <RemoveFolder Id="AppMenuFolder" On="uninstall" />
         <RegistryValue Root="HKCU" Key="Software\GammaToggleApp" Name="Installed" Type="integer" Value="1" KeyPath="yes" />
       </Component>
-      <Component Id="DesktopShortcut" Guid="d4e5f6a7-b8c9-0123-def0-456789012345" Directory="DesktopFolder">
+      <Component Id="DesktopShortcut" Guid="d4e5f6a7-b8c9-0123-def0-456789012345" Directory="DesktopFolder" Condition="INSTALL_DESKTOP_SHORTCUT = 1">
         <Shortcut Id="DesktopShortcut"
                   Name="GammaToggleApp"
                   Description="System-wide gamma toggle with profiles"
-                  Target="[#GammaToggleAppExe]"
+                  Target="[INSTALLFOLDER]GammaToggleApp.exe"
                   WorkingDirectory="INSTALLFOLDER" />
         <RemoveFolder Id="DesktopFolder" On="uninstall" />
         <RegistryValue Root="HKCU" Key="Software\GammaToggleApp" Name="DesktopShortcut" Type="integer" Value="1" KeyPath="yes" />
       </Component>
-      <Component Id="AutoStartRegistry" Guid="e5f6a7b8-c9d0-1234-ef00-567890123456" Directory="INSTALLFOLDER">
-        <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="GammaToggleApp" Type="string" Value="[#GammaToggleAppExe] --minimized" KeyPath="yes" />
+      <Component Id="AutoStartRegistry" Guid="e5f6a7b8-c9d0-1234-ef00-567890123456" Directory="INSTALLFOLDER" Condition="INSTALL_AUTOSTART = 1">
+        <RegistryValue Root="HKCU" Key="Software\Microsoft\Windows\CurrentVersion\Run" Name="GammaToggleApp" Type="string" Value="&quot;[INSTALLFOLDER]GammaToggleApp.exe&quot;" KeyPath="yes" />
       </Component>
     </ComponentGroup>
   </Fragment>

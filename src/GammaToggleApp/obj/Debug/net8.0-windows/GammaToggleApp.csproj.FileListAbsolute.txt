@@ -70,3 +70,11 @@ C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\Controls\
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\HelpWindow.baml
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\Controls\GuideDemo.g.cs
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\HelpWindow.g.cs
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\Assets\Brand.baml
+C:\Users\MaksiMuss05\AppData\Local\Temp\GT-verify-23120\GammaToggleApp.exe
+C:\Users\MaksiMuss05\AppData\Local\Temp\GT-verify-23120\GammaToggleApp.deps.json
+C:\Users\MaksiMuss05\AppData\Local\Temp\GT-verify-23120\GammaToggleApp.runtimeconfig.json
+C:\Users\MaksiMuss05\AppData\Local\Temp\GT-verify-23120\GammaToggleApp.dll
+C:\Users\MaksiMuss05\AppData\Local\Temp\GT-verify-23120\GammaToggleApp.pdb
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\CrosshairOverlayWindow.g.cs
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\CrosshairOverlayWindow.baml

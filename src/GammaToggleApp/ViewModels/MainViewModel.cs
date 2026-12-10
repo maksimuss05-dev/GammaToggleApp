@@ -101,6 +101,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
     public AppSettings LoadSettings()
     {
         var settings = _settingsService.Load();
+        settings.Autostart = _autostartManager.IsEnabled();
+        SmoothGammaTransition = settings.SmoothGammaTransition;
         LoadProfilesFromSettings(settings);
         
         // Apply saved theme and accent override
@@ -164,6 +166,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             Autostart = autostart,
             MinimizeToTray = minimizeToTray,
             GammaLockEnabled = gammaLockEnabled,
+            SmoothGammaTransition = SmoothGammaTransition,
             ShowGameOsd = showGameOsd,
             Theme = theme,
             AccentOverride = accentOverride,
@@ -193,6 +196,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             GammaTwo = GammaValues.DefaultGammaTwo,
             UseFirstGamma = true
         };
+        return AddProfile(model);
+    }
+
+    public ProfileItemViewModel AddProfile(GammaProfile model)
+    {
         var item = new ProfileItemViewModel(model, isActive: false);
         Profiles.Add(item);
         SelectedProfile = item;
@@ -278,7 +286,9 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
     }
 
-    public void ToggleActiveProfileGamma()
+    public bool SmoothGammaTransition { get; set; } = true;
+
+    public async Task ToggleActiveProfileGammaAsync()
     {
         _manualOverride = true;
         var active = Profiles.FirstOrDefault(p => p.Id == _activeProfileId);
@@ -288,9 +298,22 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         active.UseFirstGamma = !active.UseFirstGamma;
-        if (ApplyCurrentGamma())
+        var success = SmoothGammaTransition
+            ? await _gammaController.FadeToAsync(GammaValues.ToExponent(active.ActiveGammaValue),
+                active.DarkCornerBoost, active.ShadowBoostLevel, active.Color)
+            : ApplyCurrentGamma();
+        if (success is null)
         {
+            return;
+        }
+        if (success.Value)
+        {
+            UpdateStatusSummary();
             ShowGammaOsd(active);
+        }
+        else
+        {
+            StatusMessage = GammaApplyError;
         }
         NotifyTrayPresentationChanged();
     }
@@ -367,7 +390,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     internal void RefreshCurrentGamma()
     {
-        if (IsEnabled && Profiles.FirstOrDefault(profile => profile.IsActive) is { } active)
+        if (IsEnabled && !_gammaController.IsTransitioning && Profiles.FirstOrDefault(profile => profile.IsActive) is { } active)
         {
             ApplyGammaValue(active, active.ActiveGammaValue, refreshing: true);
         }
@@ -631,7 +654,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private string _lastForegroundProcess = string.Empty;
 
-    internal bool ForegroundMatchesProfile { get; private set; }
+    internal Guid? ForegroundGameId { get; private set; }
+    internal bool ForegroundMatchesProfile => ForegroundGameId.HasValue;
 
     public void CheckActiveWindowAndAutoSwitch()
     {
@@ -644,13 +668,15 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         if (hwnd == IntPtr.Zero)
         {
             _lastForegroundProcess = string.Empty;
-            ForegroundMatchesProfile = false;
+            ForegroundGameId = null;
             return;
         }
 
         _ = GetWindowThreadProcessId(hwnd, out var processId);
         if (processId == 0)
         {
+            _lastForegroundProcess = string.Empty;
+            ForegroundGameId = null;
             return;
         }
 
@@ -662,16 +688,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
         catch
         {
+            _lastForegroundProcess = string.Empty;
+            ForegroundGameId = null;
             return;
         }
-
-        if (string.Equals(_lastForegroundProcess, processName, StringComparison.OrdinalIgnoreCase))
-        {
-            // Same foreground process, check if we need to reset manual override when process closes or changes
-            return;
-        }
-
-        _lastForegroundProcess = processName;
 
         // Try to find matching profile by AttachedProcesses
         ProfileItemViewModel? matchedProfile = null;
@@ -692,7 +712,12 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         }
 
-        ForegroundMatchesProfile = matchedProfile is not null;
+        if (string.Equals(_lastForegroundProcess, processName, StringComparison.OrdinalIgnoreCase) &&
+            ForegroundGameId == matchedProfile?.Id)
+            return;
+
+        _lastForegroundProcess = processName;
+        ForegroundGameId = matchedProfile?.Id;
         if (matchedProfile is not null)
         {
             // Game window active -> switch automatically and clear manual override so game profile takes over

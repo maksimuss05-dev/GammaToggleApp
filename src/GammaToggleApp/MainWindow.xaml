@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:converters="clr-namespace:GammaToggleApp.Converters"
         xmlns:controls="clr-namespace:GammaToggleApp.Controls"
-        Title="Gamma Toggle"
+        Icon="Assets/GT.ico" Title="Gamma Toggle"
         MinWidth="420"
         MinHeight="280"
         ResizeMode="CanResizeWithGrip"
@@ -137,63 +137,28 @@
             <Grid>
                 <controls:AdaptiveLayout x:Name="DashboardViewport">
                     <Border>
-                        <Grid Margin="12,10,12,10">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="40" />
-                        <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-
-                    <!-- Monolithic Header Bar -->
-                    <Border Grid.Row="0"
-                            Background="{DynamicResource BgPanelBrush}"
-                            BorderBrush="{DynamicResource BorderSubtleBrush}"
-                            BorderThickness="0,0,0,1"
-                            CornerRadius="0"
-                            MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="Auto" />
-                            </Grid.ColumnDefinitions>
-
-                            <!-- Left Part: Status Indicator + Title + Version Badge -->
-                            <StackPanel Grid.Column="0"
-                                        Orientation="Horizontal"
-                                        VerticalAlignment="Center"
-                                        Margin="14,0,0,0">
-                                <Ellipse Width="8"
-                                         Height="8"
-                                         VerticalAlignment="Center"
-                                         Fill="{DynamicResource AccentAmberBrush}" />
-                                <TextBlock Margin="10,0,0,0"
-                                           VerticalAlignment="Center"
-                                           FontSize="12"
-                                           FontWeight="SemiBold"
-                                           Foreground="{DynamicResource TextPrimaryBrush}"
-                                           Text="GAMMA TOGGLE" />
-                                <TextBlock Margin="8,0,0,0"
-                                           VerticalAlignment="Center"
-                                           FontSize="11"
-                                           Foreground="{DynamicResource TextMutedBrush}"
-                                            Text="v1.2" />
-                            </StackPanel>
-
-                            <!-- Center Part: System Monitor Badges -->
-                            <StackPanel Grid.Column="0"
-                                        Orientation="Horizontal"
-                                        VerticalAlignment="Center"
-                                        HorizontalAlignment="Center"
-                                        Margin="20,0,0,0">
-                                <!-- CPU Badge -->
+                        <Grid Margin="0,0,12,10">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="205"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions><RowDefinition Height="40"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <Border HorizontalAlignment="Left" Grid.RowSpan="3" Background="{DynamicResource BgDarkBrush}" Padding="10,0,10,4" Width="195">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Height="44" Background="Transparent"
+                                            MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                                    <Image Source="{StaticResource GTLogo}" Width="26" Height="26" Margin="0,0,8,0"/>
+                                    <TextBlock Text="GAMMA TOGGLE v1.3" FontSize="12" FontWeight="SemiBold"
+                                               VerticalAlignment="Center" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                </StackPanel>
+                                <StackPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
+                                    <UniformGrid Rows="1" Columns="3">
+                                        <!-- CPU Badge -->
                                 <Border x:Name="CpuBadge"
                                         Background="{DynamicResource BgElevatedBrush}"
                                         BorderBrush="{DynamicResource BorderSubtleBrush}"
                                         BorderThickness="1"
                                         CornerRadius="6"
-                                        Padding="8,4"
-                                        Margin="0,0,8,0"
-                                        MinWidth="70"
+                                        Padding="3,4"
+                                        Margin="0,0,3,0"
+
                                         ToolTip="Загрузка процессора">
                                     <Grid>
                                         <Grid.RowDefinitions>
@@ -221,9 +186,9 @@
                                         BorderBrush="{DynamicResource BorderSubtleBrush}"
                                         BorderThickness="1"
                                         CornerRadius="6"
-                                        Padding="8,4"
-                                        Margin="0,0,8,0"
-                                        MinWidth="70"
+                                        Padding="3,4"
+                                        Margin="0,0,3,0"
+
                                         ToolTip="Загрузка оперативной памяти">
                                     <Grid>
                                         <Grid.RowDefinitions>
@@ -251,8 +216,8 @@
                                         BorderBrush="{DynamicResource BorderSubtleBrush}"
                                         BorderThickness="1"
                                         CornerRadius="6"
-                                        Padding="8,4"
-                                        MinWidth="70"
+                                        Padding="3,4"
+
                                         ToolTip="Загрузка видеокарты">
                                     <Grid>
                                         <Grid.RowDefinitions>
@@ -273,40 +238,28 @@
                                                 Width="0" />
                                     </Grid>
                                 </Border>
-                            </StackPanel>
-
-                            <!-- Right Part: Window Control Buttons -->
+                                    </UniformGrid>
+                                    <Button x:Name="HelpButton" Content="Руководство (?)" Click="HelpButton_Click"
+                                            Style="{StaticResource NeonSecondaryButton}" Margin="0,6,0,0" MinHeight="28"/>
+                                </StackPanel>
+                                <ListBox x:Name="Navigation" SelectedIndex="0" Background="Transparent" BorderThickness="0"
+                                         ItemContainerStyle="{StaticResource SectionNavigationItem}"
+                                         AutomationProperties.Name="Разделы приложения" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBoxItem x:Name="GammaSection" Content="Гамма и Профили"/>
+                                    <ListBoxItem x:Name="CrosshairSection" Content="Прицел (Crosshair)"/>
+                                    <ListBoxItem x:Name="AudioSection" Content="Звук и OSD"/>
+                                    <ListBoxItem x:Name="SystemSection" Content="Оформление и Система"/>
+                                </ListBox>
+                            </DockPanel>
+                        </Border>
+                        <Grid Grid.Column="1" Background="Transparent" MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding SelectedItem.Content, ElementName=Navigation}" VerticalAlignment="Center"
+                                       FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                             <StackPanel Grid.Column="1"
                                         Orientation="Horizontal"
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Center">
-                                <Button x:Name="HelpButton"
-                                        Width="42"
-                                        Height="39"
-                                        Background="Transparent"
-                                        BorderThickness="0"
-                                        Content="?"
-                                        FontSize="14"
-                                        Foreground="{DynamicResource TextMutedBrush}"
-                                        ToolTip="Справка"
-                                        Click="HelpButton_Click"
-                                        WindowChrome.IsHitTestVisibleInChrome="True"
-                                        Cursor="Hand">
-                                    <Button.Template>
-                                        <ControlTemplate TargetType="Button">
-                                            <Border x:Name="btn"
-                                                    Background="Transparent"
-                                                    CornerRadius="0">
-                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                            </Border>
-                                            <ControlTemplate.Triggers>
-                                                <Trigger Property="IsMouseOver" Value="True">
-                                                    <Setter TargetName="btn" Property="Background" Value="{DynamicResource BgElevatedBrush}" />
-                                                </Trigger>
-                                            </ControlTemplate.Triggers>
-                                        </ControlTemplate>
-                                    </Button.Template>
-                                </Button>
                                 <Button x:Name="MinimizeButton"
                                         Width="42"
                                         Height="39"
@@ -364,9 +317,9 @@
                                 </Button>
                             </StackPanel>
                         </Grid>
-                    </Border>
-
-                    <Grid x:Name="CardsBoard" Grid.Row="1" Margin="0,8,0,0" ClipToBounds="True"
+                        <Grid Grid.Row="1" Grid.Column="1" Visibility="{Binding IsSelected, ElementName=GammaSection, Converter={StaticResource BoolToVis}}">
+                          <Grid>
+                    <Grid x:Name="CardsBoard"  ClipToBounds="True"
                           Background="Transparent" Focusable="True" KeyboardNavigation.IsTabStop="False">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
@@ -474,6 +427,10 @@
                                          </StackPanel>
                                     </Grid>
 
+                                    <WrapPanel Margin="0,0,0,6">
+                                        <Button Content="Копировать код" Style="{StaticResource NeonSecondaryButton}" MinHeight="26" Padding="8,3" Margin="0,0,5,0" Click="CopyCode_Click"/>
+                                        <Button Content="Вставить код" Style="{StaticResource NeonSecondaryButton}" MinHeight="26" Padding="8,3" Click="PasteCode_Click"/>
+                                    </WrapPanel>
                                     <ListBox x:Name="ProfilesListBox"
                                              SnapsToDevicePixels="True"
                                              UseLayoutRounding="True"
@@ -510,59 +467,10 @@
                                     <ComboBox x:Name="CornerBoostHotkeyComboBox"
                                               Margin="0,2,0,0"
                                               Style="{StaticResource NeonComboBox}" />
-                                </StackPanel>
-                            </GroupBox>
-                            <GroupBox Style="{StaticResource DashboardCard}" Tag="osd" Header="Игровой OSD и Статус">
-                                <StackPanel>
-                                    <CheckBox x:Name="ShowGameOsdCheckBox" Style="{StaticResource NeonCheckBox}" IsChecked="True" Click="ShowGameOsdCheckBox_Click"
-                                              AutomationProperties.Name="Показывать OSD-уведомление в играх">
-                                        <TextBlock Text="Показывать OSD-уведомление в играх" TextWrapping="Wrap" />
-                                    </CheckBox>
-                                    <Grid Margin="0,6,0,0">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
-                                            <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="44" />
-                                        </Grid.ColumnDefinitions>
-                                        <Grid.RowDefinitions>
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                            <RowDefinition Height="Auto" />
-                                        </Grid.RowDefinitions>
-                                        <TextBlock Text="Позиция" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                        <ComboBox x:Name="OsdPositionComboBox" Grid.Column="1" Grid.ColumnSpan="2" MinHeight="28"
-                                                  Style="{StaticResource NeonComboBox}" AutomationProperties.Name="Позиция OSD"
-                                                  SelectionChanged="OsdSetting_Changed" />
-                                        <TextBlock Grid.Row="1" Text="Длительность" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                        <Slider x:Name="OsdDurationSlider" Grid.Row="1" Grid.Column="1" Style="{StaticResource NeonSlider}"
-                                                Minimum="0.5" Maximum="4" Value="1.6" TickFrequency="0.1" IsSnapToTickEnabled="True"
-                                                IsMoveToPointEnabled="True" AutomationProperties.Name="Длительность OSD"
-                                                ValueChanged="OsdSetting_Changed" />
-                                        <TextBlock Grid.Row="1" Grid.Column="2" TextAlignment="Right" VerticalAlignment="Center"
-                                                   Text="{Binding Value, ElementName=OsdDurationSlider, StringFormat={}{0:0.0} с}" />
-                                        <TextBlock Grid.Row="2" Text="Размер" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                        <ComboBox x:Name="OsdSizeComboBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" MinHeight="28"
-                                                  Style="{StaticResource NeonComboBox}" AutomationProperties.Name="Размер OSD"
-                                                  SelectionChanged="OsdSetting_Changed" />
-                                        <TextBlock Grid.Row="3" Text="Прозрачность" VerticalAlignment="Center" Margin="0,0,8,0" />
-                                        <Slider x:Name="OsdOpacitySlider" Grid.Row="3" Grid.Column="1" Style="{StaticResource NeonSlider}"
-                                                Minimum="50" Maximum="100" Value="100" TickFrequency="1" IsSnapToTickEnabled="True"
-                                                IsMoveToPointEnabled="True" AutomationProperties.Name="Прозрачность OSD"
-                                                ValueChanged="OsdSetting_Changed" />
-                                        <TextBlock Grid.Row="3" Grid.Column="2" TextAlignment="Right" VerticalAlignment="Center"
-                                                   Text="{Binding Value, ElementName=OsdOpacitySlider, StringFormat={}{0:0}%}" />
-                                    </Grid>
-                                    <Button Content="Тест OSD" Style="{StaticResource NeonSecondaryButton}" HorizontalAlignment="Right"
-                                            MinHeight="27" Padding="8,3" Margin="0,5,0,0" Click="TestOsd_Click" />
-                                    <Separator Style="{StaticResource ModuleSeparator}" />
-                                    <TextBlock x:Name="StatusTextBlock" Text="Неактивно" TextWrapping="Wrap"
+                                    <TextBlock x:Name="StatusTextBlock" Margin="0,8,0,4" Text="Неактивно" TextWrapping="Wrap"
                                                Foreground="{DynamicResource TextPrimaryBrush}" />
-                                    <Button x:Name="CheckUpdatesButton" HorizontalAlignment="Left" Margin="0,5,0,0"
-                                            Style="{StaticResource NeonSecondaryButton}" MinHeight="26" Padding="8,3"
-                                            Content="Проверить обновления" Click="CheckUpdatesButton_Click" />
-                                    <TextBlock x:Name="UpdateStatusTextBlock" Visibility="Collapsed" Margin="0,5,0,0"
-                                               TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <CheckBox x:Name="SmoothFadeCheckBox" Style="{StaticResource NeonCheckBox}" Margin="0,6,0,0"
+                                              Content="Плавный переход (180 мс)" Click="SmoothFade_Click"/>
                                 </StackPanel>
                             </GroupBox>
                             </StackPanel>
@@ -806,17 +714,218 @@
                                     </Expander>
                                 </StackPanel>
                             </GroupBox>
-                            <GroupBox x:Name="GammaCurveCard" Style="{StaticResource DashboardCard}" Tag="curve" Header="Кривая гаммы">
-                                <Canvas x:Name="GammaCurveCanvas" Height="112" ClipToBounds="True"
-                                        Loaded="GammaCurveCanvas_Loaded" SizeChanged="GammaCurveCanvas_SizeChanged" />
-                            </GroupBox>
                             </StackPanel>
                         </controls:SmoothScrollViewer>
                         <controls:SmoothScrollViewer x:Name="RightCards" Grid.Column="4" Background="Transparent"
                                                      PanningMode="VerticalOnly" Padding="0,0,2,0" ClipToBounds="True" VerticalContentAlignment="Top"
                                                      VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel VerticalAlignment="Top">
-                            <GroupBox Style="{StaticResource DashboardCard}" Tag="settings" Header="Настройки">
+                            <GroupBox x:Name="GammaCurveCard" Style="{StaticResource DashboardCard}" Tag="curve" Header="Кривая гаммы">
+                                <Canvas x:Name="GammaCurveCanvas" Height="112" ClipToBounds="True"
+                                        Loaded="GammaCurveCanvas_Loaded" SizeChanged="GammaCurveCanvas_SizeChanged" />
+                            </GroupBox>
+                            </StackPanel>
+                        </controls:SmoothScrollViewer>
+                    </Grid>
+                    <Canvas x:Name="DraggedCardLayer"  Panel.ZIndex="5"
+                            ClipToBounds="True" IsHitTestVisible="False" />
+                          </Grid>
+                        </Grid>
+                        <Grid Grid.Row="1" Grid.Column="1" Visibility="{Binding IsSelected, ElementName=CrosshairSection, Converter={StaticResource BoolToVis}}">
+                            <controls:SmoothScrollViewer VerticalScrollBarVisibility="Auto">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <GroupBox Header="Библиотека прицелов" Style="{StaticResource NeonGroupBox}">
+                                            <StackPanel>
+                                                <ComboBox x:Name="PresetCategory" AutomationProperties.Name="Категория" Style="{StaticResource NeonComboBox}" SelectionChanged="PresetCategory_Changed"/>
+                                                <ComboBox x:Name="ReticlePreset" AutomationProperties.Name="Пресет" DisplayMemberPath="Name" Style="{StaticResource NeonComboBox}" Margin="0,6" SelectionChanged="ReticlePreset_Changed"/>
+                                                <TextBlock Text="Код прицела CS2"/>
+                                                <DockPanel>
+                                                    <Button DockPanel.Dock="Right" Content="Импорт" Click="ImportReticle_Click" Style="{StaticResource NeonSecondaryButton}" Padding="8,4" Margin="0,4,6,4"/>
+                                                    <TextBox x:Name="ReticleCode" Style="{StaticResource NeonTextBox}" MaxLength="64"/>
+                                                </DockPanel>
+                                                <WrapPanel>
+                                                    <Button Content="Загрузить свой PNG" Click="LoadPng_Click" Style="{StaticResource NeonSecondaryButton}" Padding="8,4" Margin="0,4,6,4"/>
+                                                    <Button Content="Вернуться к фигуре" Click="UseShape_Click" Style="{StaticResource NeonSecondaryButton}" Padding="8,4" Margin="0,4,6,4"/>
+                                                </WrapPanel>
+                                                <TextBlock x:Name="ReticleMessage" TextWrapping="Wrap"/>
+                                            </StackPanel>
+                                        </GroupBox>
+                                        <GroupBox Header="Предпросмотр" Style="{StaticResource NeonGroupBox}">
+                                            <StackPanel>
+                                                <ComboBox x:Name="PreviewScene" Style="{StaticResource NeonComboBox}" SelectionChanged="GameControl_Changed">
+                                                    <ComboBoxItem Content="Тёмный фон"/>
+                                                    <ComboBoxItem Content="Светлый фон"/>
+                                                    <ComboBoxItem Content="Ночной фон"/>
+                                                </ComboBox>
+                                                <Border x:Name="PreviewSurface" Height="148" CornerRadius="6" Margin="0,6" ClipToBounds="True">
+                                                    <controls:ReticleView x:Name="ReticlePreview"/>
+                                                </Border>
+                                                <CheckBox x:Name="ReticleEnabled" Content="Включить прицел" Style="{StaticResource NeonCheckBox}" Margin="0,5" Click="GameControl_Changed"/>
+                                                <CheckBox x:Name="ReticleGameOnly" Content="Показывать только при активном игровом профиле" Style="{StaticResource NeonCheckBox}" Margin="0,5" Click="GameControl_Changed"/>
+                                                <CheckBox x:Name="ReticleHideRight" Content="Скрывать при зажатии ПКМ" Style="{StaticResource NeonCheckBox}" Margin="0,5" Click="GameControl_Changed"/>
+                                                <Button x:Name="ReticleHotkey" Style="{StaticResource NeonSecondaryButton}" Click="RecordReticleKey_Click" PreviewKeyDown="RecordReticleKey_Down" LostKeyboardFocus="RecordReticleKey_LostFocus"/>
+                                            </StackPanel>
+                                        </GroupBox>
+                                    </StackPanel>
+                                    <GroupBox Grid.Column="2" VerticalAlignment="Top" Header="Конструктор" Style="{StaticResource NeonGroupBox}">
+                                        <StackPanel>
+                                            <ComboBox x:Name="ReticleForm" Style="{StaticResource NeonComboBox}" SelectionChanged="GameControl_Changed">
+                                                <ComboBoxItem Content="Крест"/>
+                                                <ComboBoxItem Content="Точка"/>
+                                                <ComboBoxItem Content="Круг"/>
+                                                <ComboBoxItem Content="Т-образный"/>
+                                                <ComboBoxItem Content="Шеврон"/>
+                                                <ComboBoxItem Content="Большая точка"/>
+                                                <ComboBoxItem Content="Квадрат"/>
+                                                <ComboBoxItem Content="Квадрат с дыркой"/>
+                                                <ComboBoxItem Content="Круг с дыркой"/>
+                                                <ComboBoxItem Content="Кружок в квадрате"/>
+                                                <ComboBoxItem Content="Сердечко"/>
+                                                <ComboBoxItem Content="Ромб"/>
+                                            </ComboBox>
+                                            <DockPanel Margin="0,4">
+                                                <TextBlock x:Name="LengthCaption" Width="132" Text="Длина" VerticalAlignment="Center"/>
+                                                <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right" Text="{Binding Value, ElementName=ArmLength, StringFormat={}{0:0.#}}"/>
+                                                <Slider x:Name="ArmLength" AutomationProperties.LabeledBy="{Binding ElementName=LengthCaption}" Style="{StaticResource NeonSlider}" Minimum="0" Maximum="40" TickFrequency="0.5" IsSnapToTickEnabled="True" ValueChanged="GameControl_Changed"/>
+                                            </DockPanel>
+                                            <DockPanel Margin="0,4">
+                                                <TextBlock x:Name="ThicknessCaption" Width="132" Text="Толщина" VerticalAlignment="Center"/>
+                                                <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right" Text="{Binding Value, ElementName=ArmWidth, StringFormat={}{0:0.#}}"/>
+                                                <Slider x:Name="ArmWidth" AutomationProperties.LabeledBy="{Binding ElementName=ThicknessCaption}" Style="{StaticResource NeonSlider}" Minimum="0.5" Maximum="16" TickFrequency="0.5" IsSnapToTickEnabled="True" ValueChanged="GameControl_Changed"/>
+                                            </DockPanel>
+                                            <DockPanel Margin="0,4">
+                                                <TextBlock x:Name="GapCaption" Width="132" Text="Зазор" VerticalAlignment="Center"/>
+                                                <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right" Text="{Binding Value, ElementName=ArmGap, StringFormat={}{0:0.#}}"/>
+                                                <Slider x:Name="ArmGap" AutomationProperties.LabeledBy="{Binding ElementName=GapCaption}" Style="{StaticResource NeonSlider}" Minimum="-13" Maximum="40" TickFrequency="0.5" IsSnapToTickEnabled="True" ValueChanged="GameControl_Changed"/>
+                                            </DockPanel>
+                                            <DockPanel Margin="0,4">
+                                                <TextBlock Width="132" Text="Чёрная обводка" VerticalAlignment="Center"/>
+                                                <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right" Text="{Binding Value, ElementName=ArmOutline, StringFormat={}{0:0.#}}"/>
+                                                <Slider x:Name="ArmOutline" AutomationProperties.Name="Чёрная обводка" Style="{StaticResource NeonSlider}" Minimum="0" Maximum="8" TickFrequency="0.5" IsSnapToTickEnabled="True" ValueChanged="GameControl_Changed"/>
+                                            </DockPanel>
+                                            <CheckBox x:Name="HollowDiamondOption" Content="Полый ромб" Style="{StaticResource NeonCheckBox}" Visibility="Collapsed" Margin="0,5" Click="GameControl_Changed"/>
+                                            <CheckBox x:Name="ReticleCenterDot" Content="Точка в центре" Style="{StaticResource NeonCheckBox}" Margin="0,5" Click="GameControl_Changed"/>
+                                            <Button x:Name="ReticleColor" Style="{StaticResource NeonSecondaryButton}" Click="ReticleColor_Click"/>
+                                            <DockPanel Margin="0,4">
+                                                <TextBlock Width="132" Text="Смещение X, пикс." VerticalAlignment="Center"/>
+                                                <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right" Text="{Binding Value, ElementName=ReticleX, StringFormat={}{0:0.#}}"/>
+                                                <Slider x:Name="ReticleX" AutomationProperties.Name="Смещение X, пикс." Style="{StaticResource NeonSlider}" Minimum="-500" Maximum="500" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="GameControl_Changed"/>
+                                            </DockPanel>
+                                            <DockPanel Margin="0,4">
+                                                <TextBlock Width="132" Text="Смещение Y, пикс." VerticalAlignment="Center"/>
+                                                <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right" Text="{Binding Value, ElementName=ReticleY, StringFormat={}{0:0.#}}"/>
+                                                <Slider x:Name="ReticleY" AutomationProperties.Name="Смещение Y, пикс." Style="{StaticResource NeonSlider}" Minimum="-500" Maximum="500" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="GameControl_Changed"/>
+                                            </DockPanel>
+                                            <DockPanel Margin="0,4">
+                                                <TextBlock Width="132" Text="Размер PNG, пикс." VerticalAlignment="Center"/>
+                                                <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right" Text="{Binding Value, ElementName=PngScale, StringFormat={}{0:0.#}}"/>
+                                                <Slider x:Name="PngScale" AutomationProperties.Name="Размер PNG, пикс." Style="{StaticResource NeonSlider}" Minimum="8" Maximum="256" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="GameControl_Changed"/>
+                                            </DockPanel>
+                                            <DockPanel Margin="0,4">
+                                                <TextBlock Width="132" Text="Прозрачность, %" VerticalAlignment="Center"/>
+                                                <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right" Text="{Binding Value, ElementName=ReticleOpacity, StringFormat={}{0:0.#}}"/>
+                                                <Slider x:Name="ReticleOpacity" AutomationProperties.Name="Прозрачность, %" Style="{StaticResource NeonSlider}" Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="GameControl_Changed"/>
+                                            </DockPanel>
+                                        </StackPanel>
+                                    </GroupBox>
+                                </Grid>
+                            </controls:SmoothScrollViewer>
+                        </Grid>
+                        <Grid Grid.Row="1" Grid.Column="1" Visibility="{Binding IsSelected, ElementName=AudioSection, Converter={StaticResource BoolToVis}}">
+                            <controls:SmoothScrollViewer VerticalScrollBarVisibility="Auto">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition/>
+                                        <ColumnDefinition Width="12"/>
+                                        <ColumnDefinition/>
+                                    </Grid.ColumnDefinitions>
+                                    <GroupBox Header="Звук и Игровой Bass Boost" Style="{StaticResource NeonGroupBox}" VerticalAlignment="Top">
+                                        <StackPanel>
+                                            <TextBlock Text="Усиление низких частот"/>
+                                            <ComboBox x:Name="BassMode" Style="{StaticResource NeonComboBox}" SelectionChanged="AudioControl_Changed">
+                                                <ComboBoxItem Content="Выкл (Обычный звук)"/>
+                                                <ComboBoxItem Content="Низкий (+4 дБ)"/>
+                                                <ComboBoxItem Content="Средний (+8 дБ)"/>
+                                                <ComboBoxItem Content="Высокий (+12 дБ)"/>
+                                                <ComboBoxItem Content="Ультра / Rust (+16 дБ)"/>
+                                            </ComboBox>
+                                            <CheckBox x:Name="BassPerProfile" Content="Привязать уровень к игровому профилю" Style="{StaticResource NeonCheckBox}" Margin="0,5" Click="BassScope_Click"/>
+                                            <Button Content="Системные настройки звука" Click="OpenSoundSettings_Click" Style="{StaticResource NeonSecondaryButton}" HorizontalAlignment="Left" Margin="0,4"/>
+                                            <TextBlock x:Name="BassScopeLabel" TextWrapping="Wrap"/>
+                                            <TextBlock x:Name="BassStatus" Foreground="{DynamicResource TextMutedBrush}" Margin="0,5" TextWrapping="Wrap"/>
+                                            <CheckBox x:Name="AudioFeedback" Content="Звуковое подтверждение действий" Style="{StaticResource NeonCheckBox}" Margin="0,5" Click="AudioControl_Changed"/>
+                                            <DockPanel Margin="0,4">
+                                                <TextBlock Width="132" Text="Громкость, %" VerticalAlignment="Center"/>
+                                                <TextBlock DockPanel.Dock="Right" Width="40" TextAlignment="Right" Text="{Binding Value, ElementName=FeedbackVolume, StringFormat={}{0:0.#}}"/>
+                                                <Slider x:Name="FeedbackVolume" AutomationProperties.Name="Громкость, %" Style="{StaticResource NeonSlider}" Minimum="10" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="AudioControl_Changed"/>
+                                            </DockPanel>
+                                            <ComboBox x:Name="FeedbackStyle" Style="{StaticResource NeonComboBox}" SelectionChanged="AudioControl_Changed">
+                                                <ComboBoxItem Content="Мягкий тактильный клик"/>
+                                                <ComboBoxItem Content="Двойной тон (Вкл/Выкл)"/>
+                                                <ComboBoxItem Content="Минималистичный сигнал"/>
+                                            </ComboBox>
+                                            <Button Content="Проверить звук" Click="TestFeedback_Click" Style="{StaticResource NeonSecondaryButton}" Padding="8,4" Margin="0,4,6,4"/>
+                                        </StackPanel>
+                                    </GroupBox>
+                            <GroupBox Style="{StaticResource NeonGroupBox}" Grid.Column="2" VerticalAlignment="Top" Header="Игровой OSD">
+                                <StackPanel>
+                                    <CheckBox x:Name="ShowGameOsdCheckBox" Style="{StaticResource NeonCheckBox}" IsChecked="True" Click="ShowGameOsdCheckBox_Click"
+                                              AutomationProperties.Name="Показывать OSD-уведомление в играх">
+                                        <TextBlock Text="Показывать OSD-уведомление в играх" TextWrapping="Wrap" />
+                                    </CheckBox>
+                                    <Grid Margin="0,6,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="44" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="Позиция" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <ComboBox x:Name="OsdPositionComboBox" Grid.Column="1" Grid.ColumnSpan="2" MinHeight="28"
+                                                  Style="{StaticResource NeonComboBox}" AutomationProperties.Name="Позиция OSD"
+                                                  SelectionChanged="OsdSetting_Changed" />
+                                        <TextBlock Grid.Row="1" Text="Длительность" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <Slider x:Name="OsdDurationSlider" Grid.Row="1" Grid.Column="1" Style="{StaticResource NeonSlider}"
+                                                Minimum="0.5" Maximum="4" Value="1.6" TickFrequency="0.1" IsSnapToTickEnabled="True"
+                                                IsMoveToPointEnabled="True" AutomationProperties.Name="Длительность OSD"
+                                                ValueChanged="OsdSetting_Changed" />
+                                        <TextBlock Grid.Row="1" Grid.Column="2" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding Value, ElementName=OsdDurationSlider, StringFormat={}{0:0.0} с}" />
+                                        <TextBlock Grid.Row="2" Text="Размер" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <ComboBox x:Name="OsdSizeComboBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" MinHeight="28"
+                                                  Style="{StaticResource NeonComboBox}" AutomationProperties.Name="Размер OSD"
+                                                  SelectionChanged="OsdSetting_Changed" />
+                                        <TextBlock Grid.Row="3" Text="Прозрачность" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <Slider x:Name="OsdOpacitySlider" Grid.Row="3" Grid.Column="1" Style="{StaticResource NeonSlider}"
+                                                Minimum="50" Maximum="100" Value="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                IsMoveToPointEnabled="True" AutomationProperties.Name="Прозрачность OSD"
+                                                ValueChanged="OsdSetting_Changed" />
+                                        <TextBlock Grid.Row="3" Grid.Column="2" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding Value, ElementName=OsdOpacitySlider, StringFormat={}{0:0}%}" />
+                                    </Grid>
+                                    <Button Content="Тест OSD" Style="{StaticResource NeonSecondaryButton}" HorizontalAlignment="Right"
+                                            MinHeight="27" Padding="8,3" Margin="0,5,0,0" Click="TestOsd_Click" />
+                                </StackPanel>
+                            </GroupBox>
+                            </Grid>
+                          </controls:SmoothScrollViewer>
+                        </Grid>
+                        <Grid Grid.Row="1" Grid.Column="1" Visibility="{Binding IsSelected, ElementName=SystemSection, Converter={StaticResource BoolToVis}}">
+                          <controls:SmoothScrollViewer VerticalScrollBarVisibility="Auto">
+                            <Grid>
+                              <Grid.ColumnDefinitions><ColumnDefinition Width="1.5*"/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <GroupBox Style="{StaticResource NeonGroupBox}" Tag="settings" Header="Оформление и системные настройки" VerticalAlignment="Top">
                                   <Grid>
                                       <Grid.ColumnDefinitions>
                                           <ColumnDefinition Width="*" />
@@ -1031,12 +1140,20 @@
                                               Content="Сбросить раскладку" Click="ResetCardLayout_Click" />
                                   </Grid>
                             </GroupBox>
-                            </StackPanel>
-                        </controls:SmoothScrollViewer>
-                    </Grid>
-
+                              <GroupBox Grid.Column="2" VerticalAlignment="Top" Header="Центр обновлений GitHub" Style="{StaticResource NeonGroupBox}">
+                                <StackPanel>
+                                    <Button x:Name="CheckUpdatesButton" HorizontalAlignment="Left" Margin="0,5,0,0"
+                                            Style="{StaticResource NeonSecondaryButton}" MinHeight="26" Padding="8,3"
+                                            Content="Проверить обновления" Click="CheckUpdatesButton_Click" />
+                                    <TextBlock x:Name="UpdateStatusTextBlock" Visibility="Collapsed" Margin="0,5,0,0"
+                                               TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                </StackPanel>
+                            </GroupBox>
+                            </Grid>
+                          </controls:SmoothScrollViewer>
+                        </Grid>
                     <!-- Bottom Action Bar -->
-                    <Grid Grid.Row="2" Margin="0,8,0,0">
+                    <Grid Grid.Column="1" Grid.Row="2" Margin="0,8,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="8" />
@@ -1072,8 +1189,6 @@
                                 ToolTip="Скрыть в трей"
                                 Click="HideToTrayButton_Click" />
                     </Grid>
-                    <Canvas x:Name="DraggedCardLayer" Grid.Row="1" Margin="0,8,0,0" Panel.ZIndex="5"
-                            ClipToBounds="True" IsHitTestVisible="False" />
                         </Grid>
                     </Border>
                 </controls:AdaptiveLayout>

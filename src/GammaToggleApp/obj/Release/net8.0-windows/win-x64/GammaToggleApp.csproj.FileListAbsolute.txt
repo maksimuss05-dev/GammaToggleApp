@@ -970,3 +970,6 @@ C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\Controls\GuideDemo.g.cs
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\HelpWindow.g.cs
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\OsdOverlayWindow.g.cs
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\Assets\Brand.baml
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\CrosshairOverlayWindow.g.cs
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\CrosshairOverlayWindow.baml

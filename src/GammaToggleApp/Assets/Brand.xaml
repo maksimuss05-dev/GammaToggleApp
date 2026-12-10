@@ -1,0 +1,23 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <LinearGradientBrush x:Key="BrandAccent" StartPoint="0,0" EndPoint="1,1">
+        <GradientStop Color="#80FFF2" Offset="0"/>
+        <GradientStop Color="#66B9FF" Offset="0.52"/>
+        <GradientStop Color="#AE88FF" Offset="1"/>
+    </LinearGradientBrush>
+    <DrawingImage x:Key="GTLogo">
+        <DrawingImage.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="#16263A">
+                    <GeometryDrawing.Geometry><RectangleGeometry Rect="0,0,64,64" RadiusX="14" RadiusY="14"/></GeometryDrawing.Geometry>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="#101725">
+                    <GeometryDrawing.Geometry><RectangleGeometry Rect="2,2,60,60" RadiusX="12" RadiusY="12"/></GeometryDrawing.Geometry>
+                    <GeometryDrawing.Pen><Pen Brush="{StaticResource BrandAccent}" Thickness="1.8"/></GeometryDrawing.Pen>
+                </GeometryDrawing>
+                <GeometryDrawing Brush="{StaticResource BrandAccent}"
+                    Geometry="M31,18 L17,18 9,26 9,39 16,46 32,46 32,30 21,30 21,35 26,35 26,40 19,40 15,36 15,29 20,24 31,24 Z M34,18 L56,18 56,24 48,24 48,46 42,46 42,24 34,24 Z"/>
+            </DrawingGroup>
+        </DrawingImage.Drawing>
+    </DrawingImage>
+</ResourceDictionary>

@@ -27,7 +27,12 @@ public sealed class AppSettings
     /// <summary>Gamma Lock: агрессивный постоянный фоновый пересчет и применение рампы гаммы для защиты от игр.</summary>
     public bool GammaLockEnabled { get; set; } = true;
 
+    public bool SmoothGammaTransition { get; set; } = true;
+
     public bool ShowGameOsd { get; set; } = true;
+
+    public CrosshairSettings Crosshair { get; set; } = new();
+    public GameAudioSettings GameAudio { get; set; } = new();
 
     public OsdSettings Osd { get; set; } = new();
 

@@ -1,0 +1,45 @@
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="ru-RU" Codepage="1251">
+  <String Id="WelcomeDlgTitle" Value="{\GTHeading}Установка Gamma Toggle" />
+  <String Id="WelcomeDlgDescription" Value="{\GTText}Выберите папку, ярлыки и параметры автозапуска на следующих шагах." />
+  <String Id="ExitDialogTitle" Value="{\GTHeading}Установка завершена" />
+  <String Id="ExitDialogDescription" Value="{\GTText}Нажмите «Готово», чтобы закрыть мастер." />
+  <String Id="LicenseAgreementDlgTitle" Value="{\GTHeading}Лицензионное соглашение" />
+  <String Id="LicenseAgreementDlgDescription" Value="{\GTText}Ознакомьтесь с условиями лицензии." />
+  <String Id="BrowseDlgTitle" Value="{\GTHeading}Выбор папки" />
+  <String Id="BrowseDlgDescription" Value="{\GTText}Выберите каталог для установки." />
+  <String Id="PrepareDlgTitle" Value="{\GTHeading}Подготовка к установке" />
+  <String Id="PrepareDlgDescription" Value="{\GTText}Подождите, пока мастер подготовит файлы." />
+  <String Id="MaintenanceWelcomeDlgTitle" Value="{\GTHeading}Обслуживание Gamma Toggle" />
+  <String Id="MaintenanceWelcomeDlgDescription" Value="{\GTText}Мастер поможет восстановить или удалить приложение." />
+  <String Id="MaintenanceTypeDlgTitle" Value="{\GTHeading}Обслуживание" />
+  <String Id="MaintenanceTypeDlgDescription" Value="{\GTText}Выберите нужное действие." />
+  <String Id="DiskCostDlgTitle" Value="{\GTHeading}Место на диске" />
+  <String Id="DiskCostDlgDescription" Value="{\GTText}Проверьте объём свободного места." />
+  <String Id="FilesInUseTitle" Value="{\GTHeading}Файлы используются" />
+  <String Id="FilesInUseDescription" Value="{\GTText}Закройте приложения, которые используют файлы Gamma Toggle." />
+  <String Id="MsiRMFilesInUseTitle" Value="{\GTHeading}Файлы используются" />
+  <String Id="MsiRMFilesInUseDescription" Value="{\GTText}Выберите способ продолжения установки." />
+  <String Id="OutOfDiskDlgTitle" Value="{\GTHeading}Недостаточно места" />
+  <String Id="OutOfDiskDlgDescription" Value="{\GTText}Выберите диск с достаточным объёмом свободного места." />
+  <String Id="OutOfRbDiskDlgTitle" Value="{\GTHeading}Недостаточно места для отката" />
+  <String Id="OutOfRbDiskDlgDescription" Value="{\GTText}Для резервных копий требуется дополнительное место." />
+  <String Id="ResumeDlgTitle" Value="{\GTHeading}Продолжение установки" />
+  <String Id="ResumeDlgDescription" Value="{\GTText}Нажмите «Установить», чтобы продолжить." />
+  <String Id="VerifyReadyDlgInstallTitle" Value="{\GTHeading}Готово к установке" />
+  <String Id="VerifyReadyDlgChangeTitle" Value="{\GTHeading}Готово к изменению" />
+  <String Id="VerifyReadyDlgRepairTitle" Value="{\GTHeading}Готово к восстановлению" />
+  <String Id="VerifyReadyDlgRemoveTitle" Value="{\GTHeading}Готово к удалению" />
+  <String Id="VerifyReadyDlgUpdateTitle" Value="{\GTHeading}Готово к обновлению" />
+  <String Id="ProgressDlgTitleInstalling" Value="{\GTHeading}Установка Gamma Toggle" />
+  <String Id="ProgressDlgTitleChanging" Value="{\GTHeading}Изменение Gamma Toggle" />
+  <String Id="ProgressDlgTitleRepairing" Value="{\GTHeading}Восстановление Gamma Toggle" />
+  <String Id="ProgressDlgTitleRemoving" Value="{\GTHeading}Удаление Gamma Toggle" />
+  <String Id="ProgressDlgTitleUpdating" Value="{\GTHeading}Обновление Gamma Toggle" />
+  <String Id="FatalErrorTitle" Value="{\GTHeading}Ошибка установки" />
+  <String Id="FatalErrorDescription1" Value="{\GTText}Проверьте журнал установки и повторите попытку." />
+  <String Id="FatalErrorDescription2" Value="Нажмите «Готово», чтобы закрыть мастер." />
+  <String Id="UserExitTitle" Value="{\GTHeading}Установка отменена" />
+  <String Id="UserExitDescription1" Value="{\GTText}Чтобы установить Gamma Toggle, запустите мастер ещё раз." />
+  <String Id="UserExitDescription2" Value="Нажмите «Готово», чтобы закрыть мастер." />
+  <String Id="WelcomeUpdateDlgDescriptionUpdate" Value="{\GTText}Мастер обновит установленную версию Gamma Toggle." />
+</WixLocalization>

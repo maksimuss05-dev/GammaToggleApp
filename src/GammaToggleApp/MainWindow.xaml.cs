@@ -108,15 +108,18 @@ public partial class MainWindow : Window
                 {
                     StatusTextBlock.Text = _viewModel.StatusMessage;
                 }
+                SyncTrayIndicator();
                 _trayManager.UpdateTrayText(_viewModel.TrayHint);
                 break;
             case nameof(MainViewModel.SelectedProfile):
+                SyncBassEditor();
                 if (_uiActive)
                 {
                     SyncEditorFromSelectedProfile();
                 }
                 break;
             case nameof(MainViewModel.IsEnabled):
+                RefreshGameTools();
                 ConfigureLockTimer();
                 QueueForegroundCheck();
                 break;
@@ -157,6 +160,7 @@ public partial class MainWindow : Window
             var settings = _viewModel.LoadSettings();
             ApplySettingsToControls(settings);
             InitializeDashboard(settings);
+            InitializeGameTools(settings);
 
             // Initialize system monitor
             _systemMonitor.StatsUpdated += OnSystemStatsUpdated;
@@ -187,6 +191,7 @@ public partial class MainWindow : Window
             AutostartCheckBox.IsChecked = settings.Autostart;
             MinimizeToTrayCheckBox.IsChecked = settings.MinimizeToTray;
             GammaLockCheckBox.IsChecked = settings.GammaLockEnabled;
+            SmoothFadeCheckBox.IsChecked = settings.SmoothGammaTransition;
             ShowGameOsdCheckBox.IsChecked = settings.ShowGameOsd;
 
             // Corner Boost hotkey
@@ -279,9 +284,9 @@ public partial class MainWindow : Window
             _viewModel.ActivateProfile(profileId, apply: true);
             SchedulePersistSettings();
         };
-        _trayManager.NextProfileRequested += (_, _) =>
+        _trayManager.NextProfileRequested += async (_, _) =>
         {
-            _viewModel.ToggleActiveProfileGamma();
+            await _viewModel.ToggleActiveProfileGammaAsync();
             SchedulePersistSettings();
         };
         _trayManager.ResetGammaRequested += (_, _) => _viewModel.ResetToDefaultGamma();
@@ -333,6 +338,7 @@ public partial class MainWindow : Window
             }
         }
 
+        StartGameTools();
         _viewModel.ApplyCurrentGamma();
         SyncTrayPresentation();
         InvalidateGammaCurve();
@@ -367,6 +373,7 @@ public partial class MainWindow : Window
             }
         }
 
+        StopGameTools();
         StopDashboard();
         UnsubscribeProfile(_subscribedProfile);
         _previewTimer.Stop();
@@ -404,6 +411,46 @@ public partial class MainWindow : Window
         _viewModel.AddProfile();
         SyncEditorFromSelectedProfile();
         SchedulePersistSettings();
+    }
+
+    private void SmoothFade_Click(object sender, RoutedEventArgs e)
+    {
+        _viewModel.SmoothGammaTransition = SmoothFadeCheckBox.IsChecked == true;
+        SchedulePersistSettings();
+    }
+
+    private void CopyCode_Click(object sender, RoutedEventArgs e)
+    {
+        if (_viewModel.SelectedProfile is not { } profile) return;
+        CommitEditorFields();
+        try
+        {
+            System.Windows.Clipboard.SetText(ProfileCode.Encode(profile.ToModel()));
+            StatusTextBlock.Text = "Код профиля скопирован";
+        }
+        catch (ExternalException)
+        {
+            StatusTextBlock.Text = "Буфер обмена занят. Повторите копирование.";
+        }
+    }
+
+    private void PasteCode_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            var profile = ProfileCode.Decode(System.Windows.Clipboard.GetText());
+            _viewModel.AddProfile(profile);
+            SchedulePersistSettings();
+            StatusTextBlock.Text = $"Добавлен профиль «{profile.Name}»";
+        }
+        catch (Exception ex) when (ex is FormatException or System.Text.Json.JsonException)
+        {
+            StatusTextBlock.Text = "В буфере обмена нет корректного кода GT1.";
+        }
+        catch (ExternalException)
+        {
+            StatusTextBlock.Text = "Буфер обмена занят. Повторите вставку.";
+        }
     }
 
     private void DeleteProfileButton_Click(object sender, RoutedEventArgs e)
@@ -596,6 +643,8 @@ public partial class MainWindow : Window
             settings.WindowPlacement = _windowPlacement;
             settings.CardLayout = _cardLayout.Capture();
             settings.UiScale = (int)UiScaleSlider.Value;
+            settings.Crosshair = _crosshair;
+            settings.GameAudio = _gameAudio;
             settings.Osd = CaptureOsdSettings();
             _viewModel.SaveSettings(settings);
         }
@@ -847,6 +896,7 @@ public partial class MainWindow : Window
     private void RefreshForeground()
     {
         _viewModel.CheckActiveWindowAndAutoSwitch();
+        RefreshGameTools();
         _foregroundNeedsLock = _viewModel.ForegroundMatchesProfile || DisplayService.IsForegroundFullScreen();
         ConfigureLockTimer();
     }
@@ -869,17 +919,17 @@ public partial class MainWindow : Window
 
             // Update CPU badge
             CpuText.Text = $"CPU {cpu:F0}%";
-            CpuBar.Width = Math.Clamp(cpu / 100.0 * (CpuBadge.ActualWidth - 16), 0, CpuBadge.ActualWidth - 16);
+            CpuBar.Width = CpuText.ActualWidth * Math.Clamp(cpu / 100.0, 0, 1);
 
             // Update RAM badge
             RamText.Text = $"RAM {ram:F0}%";
-            RamBar.Width = Math.Clamp(ram / 100.0 * (RamBadge.ActualWidth - 16), 0, RamBadge.ActualWidth - 16);
+            RamBar.Width = RamText.ActualWidth * Math.Clamp(ram / 100.0, 0, 1);
 
             // Update GPU badge
             if (gpu.HasValue)
             {
                 GpuText.Text = $"GPU {gpu.Value:F0}%";
-                GpuBar.Width = Math.Clamp(gpu.Value / 100.0 * (GpuBadge.ActualWidth - 16), 0, GpuBadge.ActualWidth - 16);
+                GpuBar.Width = GpuText.ActualWidth * Math.Clamp(gpu.Value / 100.0, 0, 1);
             }
             else
             {
@@ -901,25 +951,38 @@ public partial class MainWindow : Window
         _hotkeyManager.CornerBoostHotkeyPressed += HotkeyManager_CornerBoostHotkeyPressed;
     }
 
-    private void HotkeyManager_GammaHotkeyPressed(object? sender, EventArgs e)
+    private async void HotkeyManager_GammaHotkeyPressed(object? sender, EventArgs e)
     {
         RefreshForeground();
-        _viewModel.ToggleActiveProfileGamma();
+        if (_viewModel.IsEnabled && _viewModel.Profiles.FirstOrDefault(p => p.IsActive) is { } active)
+            PlayFeedback(active.UseFirstGamma);
+        await _viewModel.ToggleActiveProfileGammaAsync();
         SchedulePersistSettings();
     }
 
     private void HotkeyManager_CornerBoostHotkeyPressed(object? sender, EventArgs e)
     {
         _viewModel.ToggleCornerBoost();
+        if (_viewModel.IsEnabled && _viewModel.Profiles.FirstOrDefault(p => p.IsActive) is { } active)
+            PlayFeedback(active.DarkCornerBoost);
         SchedulePersistSettings();
         InvalidateGammaCurve();
     }
 
     private void SyncTrayPresentation()
     {
+        RefreshGameTools();
         _trayManager.RebuildProfileMenu(_viewModel.GetTrayProfiles());
-        _trayManager.SetEnabled(_viewModel.IsEnabled);
+        SyncTrayIndicator();
         _trayManager.UpdateTrayText(_viewModel.TrayHint);
+    }
+
+    private void SyncTrayIndicator()
+    {
+        var active = _viewModel.Profiles.FirstOrDefault(profile => profile.IsActive);
+        var accented = active is { UseFirstGamma: false } && (active.GammaTwo != 100 ||
+            active.Color != ColorCorrection.Neutral || (active.DarkCornerBoost && active.ShadowBoostLevel > 0));
+        _trayManager.SetEnabled(_viewModel.IsEnabled, accented);
     }
 
     private void ShowGameOsd(string message)
@@ -1480,7 +1543,7 @@ public partial class MainWindow : Window
 
     private void TitleCloseButton_Click(object sender, RoutedEventArgs e) => HideToTray();
 
-    private void HideToTrayButton_Click(object sender, RoutedEventArgs e) => MinimizeWindow();
+    private void HideToTrayButton_Click(object sender, RoutedEventArgs e) => HideToTray();
 
     private void MinimizeWindow()
     {

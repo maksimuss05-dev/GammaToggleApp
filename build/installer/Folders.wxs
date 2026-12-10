@@ -5,7 +5,7 @@
       <Directory Id="INSTALLFOLDER" Name="GammaToggleApp" />
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder">
-      <Directory Id="APPLICATIONMENU" Name="GammaToggleApp" />
+      <Directory Id="AppMenuFolder" Name="GammaToggleApp" />
     </StandardDirectory>
     <StandardDirectory Id="DesktopFolder" />
   </Fragment>

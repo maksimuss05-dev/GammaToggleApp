@@ -19,6 +19,8 @@ public sealed class GammaProfile
     /// <summary>Интенсивность Shadow Boost (0-100%).</summary>
     public int ShadowBoostLevel { get; set; } = 50;
 
+    public int BassLevel { get; set; }
+
     public int Red { get; set; } = 100;
 
     public int Green { get; set; } = 100;
@@ -42,6 +44,7 @@ public sealed class GammaProfile
         new()
         {
             Id = Id,
+            BassLevel = BassLevel,
             Name = Name,
             GammaOne = GammaOne,
             GammaTwo = GammaTwo,

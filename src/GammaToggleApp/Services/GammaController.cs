@@ -11,10 +11,75 @@ public sealed class GammaController : IDisposable
     private readonly HashSet<string> _modifiedDisplays = new(StringComparer.OrdinalIgnoreCase);
     private string[] _targets = [];
     private RampSettings? _cachedSettings;
+    private ushort[] _lastRamp = (ushort[])NeutralRamp.Clone();
+    private int _transitionVersion;
+    internal bool IsTransitioning { get; private set; }
     private bool _disposed;
+
+    private void CancelTransition()
+    {
+        _transitionVersion++;
+        IsTransitioning = false;
+    }
+
+    internal async Task<bool?> FadeToAsync(double gamma, bool boost, int level, ColorCorrection color)
+    {
+        CancelTransition();
+        var version = _transitionVersion;
+        var start = (ushort[])_lastRamp.Clone();
+        var target = new ushort[GammaRamp.Length];
+        GammaRamp.Fill(target, gamma, boost, level, color);
+        var frame = new ushort[GammaRamp.Length];
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        IsTransitioning = true;
+        try
+        {
+            const int intervals = 11; // Ten intermediate LUTs and the exact endpoint.
+            for (var step = 1; step <= intervals; step++)
+            {
+                var remaining = TimeSpan.FromMilliseconds(180.0 * step / intervals) - clock.Elapsed;
+                if (remaining > TimeSpan.Zero)
+                {
+                    await Task.Delay(remaining);
+                }
+                if (version != _transitionVersion)
+                {
+                    return null;
+                }
+                for (var i = 0; i < frame.Length; i++)
+                {
+                    frame[i] = (ushort)(start[i] + (target[i] - start[i]) * step / intervals);
+                }
+                var neutral = step == intervals && target.AsSpan().SequenceEqual(NeutralRamp);
+                if (!ApplyCurrentRamp(frame, neutral))
+                {
+                    return false;
+                }
+            }
+            return true;
+        }
+        finally
+        {
+            if (version == _transitionVersion)
+            {
+                IsTransitioning = false;
+            }
+        }
+    }
+
+    private bool ApplyCurrentRamp(ushort[] ramp, bool neutral)
+    {
+        var applied = ApplyRamp(ramp, _targets, neutral);
+        if (applied)
+        {
+            ramp.CopyTo(_lastRamp, 0);
+        }
+        return applied;
+    }
 
     internal void ConfigureDisplays(IReadOnlyList<DisplayInfo> displays, string? deviceName, bool topologyChanged)
     {
+        CancelTransition();
         var targets = displays
             .Where(display => deviceName is null || string.Equals(display.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase))
             .Select(display => display.DeviceName)
@@ -42,6 +107,7 @@ public sealed class GammaController : IDisposable
 
     public bool ApplyGamma(double gamma, bool darkCornerBoost = false, int shadowBoostLevel = 50, ColorCorrection? color = null)
     {
+        CancelTransition();
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (!double.IsFinite(gamma) || gamma <= 0)
         {
@@ -61,10 +127,14 @@ public sealed class GammaController : IDisposable
             _cachedSettings = settings;
         }
 
-        return ApplyRamp(_ramp, _targets, isNeutral: false);
+        return ApplyCurrentRamp(_ramp, false);
     }
 
-    public bool RestoreDefaultGamma() => ApplyRamp(NeutralRamp, _targets, isNeutral: true);
+    public bool RestoreDefaultGamma()
+    {
+        CancelTransition();
+        return ApplyCurrentRamp(NeutralRamp, true);
+    }
 
     public void Dispose()
     {
@@ -75,6 +145,7 @@ public sealed class GammaController : IDisposable
 
         try
         {
+            CancelTransition();
             RestoreModifiedDisplays(_modifiedDisplays.ToArray());
         }
         finally

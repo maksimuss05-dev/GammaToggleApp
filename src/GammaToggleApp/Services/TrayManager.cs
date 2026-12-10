@@ -13,6 +13,8 @@ public sealed class TrayManager : IDisposable
     private readonly ToolStripMenuItem _nextProfileMenuItem;
     private readonly int _profileInsertIndex;
     private readonly List<ToolStripMenuItem> _dynamicProfileItems = new();
+    private readonly Icon _idleIcon = TrayIconFactory.Create(false);
+    private readonly Icon _activeIcon = TrayIconFactory.Create(true);
     private bool _disposed;
 
     public event EventHandler? ExitRequested;
@@ -49,7 +51,7 @@ public sealed class TrayManager : IDisposable
 
         _notifyIcon = new NotifyIcon
         {
-            Icon = TrayIconFactory.Create(),
+            Icon = _idleIcon,
             Visible = true,
             Text = "Gamma Toggle",
             ContextMenuStrip = _menu
@@ -57,9 +59,10 @@ public sealed class TrayManager : IDisposable
         _notifyIcon.DoubleClick += (_, _) => OpenRequested?.Invoke(this, EventArgs.Empty);
     }
 
-    public void SetEnabled(bool enabled)
+    public void SetEnabled(bool enabled, bool gammaTwoActive)
     {
         _enabledMenuItem.Checked = enabled;
+        _notifyIcon.Icon = enabled && gammaTwoActive ? _activeIcon : _idleIcon;
     }
 
     public void RebuildProfileMenu(IReadOnlyList<ProfileTrayInfo> profiles)
@@ -113,7 +116,9 @@ public sealed class TrayManager : IDisposable
         }
 
         _notifyIcon.Visible = false;
-        _notifyIcon.Icon?.Dispose();
+        _notifyIcon.Icon = null;
+        _activeIcon.Dispose();
+        _idleIcon.Dispose();
         _notifyIcon.Dispose();
         _menu.Dispose();
         _disposed = true;

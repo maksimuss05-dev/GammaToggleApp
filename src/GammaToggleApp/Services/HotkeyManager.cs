@@ -11,6 +11,12 @@ public sealed class HotkeyManager : IDisposable
     private const int WmHotkey = 0x0312;
     private const int HotkeyIdGamma = 0x1000;
     private const int HotkeyIdCornerBoost = 0x1001;
+    private const int HotkeyIdCrosshair = 0x1002;
+    public event EventHandler? CrosshairPressed;
+
+    internal HotkeyRegisterResult RegisterCrosshair(Window window, HotkeyDefinition key) =>
+        Register(window, (HotkeyIdCrosshair, key.Key == Key.None ? null : key));
+
     private const int ErrorHotkeyAlreadyRegistered = 1409;
 
     private HwndSource? _source;
@@ -65,6 +71,7 @@ public sealed class HotkeyManager : IDisposable
 
     public void UnregisterAll()
     {
+        Unregister(HotkeyIdCrosshair);
         UnregisterGamma();
         UnregisterCornerBoost();
     }
@@ -92,6 +99,11 @@ public sealed class HotkeyManager : IDisposable
         var changes = requested.Select(item => (item.Id, item.Hotkey, Previous: _registered.GetValueOrDefault(item.Id)))
             .Where(item => item.Hotkey != item.Previous)
             .ToArray();
+
+        var retained = _registered.Where(pair => requested.All(r => r.Id != pair.Key)).Select(pair => pair.Value);
+        var combinations = retained.Concat(requested.Where(r => r.Hotkey != null).Select(r => r.Hotkey!)).ToArray();
+        if (combinations.Distinct().Count() != combinations.Length)
+            return HotkeyRegisterResult.Fail("Назначьте разные сочетания для гаммы, прицела и Dark Corner Boost.");
 
         // Free changed IDs before registering either new key, including when their combinations are swapped.
         foreach (var change in changes)
@@ -142,7 +154,7 @@ public sealed class HotkeyManager : IDisposable
     private int? TryRegister(IntPtr handle, int id, HotkeyDefinition hotkey)
     {
         var vk = (uint)KeyInterop.VirtualKeyFromKey(hotkey.Key);
-        if (!RegisterHotKey(handle, id, (uint)hotkey.Modifiers, vk))
+        if (!RegisterHotKey(handle, id, (uint)hotkey.Modifiers | 0x4000, vk))
         {
             return Marshal.GetLastWin32Error();
         }
@@ -186,6 +198,11 @@ public sealed class HotkeyManager : IDisposable
             if (id == HotkeyIdGamma)
             {
                 GammaHotkeyPressed?.Invoke(this, EventArgs.Empty);
+                handled = true;
+            }
+            else if (id == HotkeyIdCrosshair)
+            {
+                CrosshairPressed?.Invoke(this, EventArgs.Empty);
                 handled = true;
             }
             else if (id == HotkeyIdCornerBoost)

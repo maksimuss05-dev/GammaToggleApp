@@ -23,8 +23,12 @@ if ($LASTEXITCODE -ne 0) {
 $exe = Join-Path $outDir "GammaToggleApp.exe"
 $portableMarker = Join-Path $outDir "portable.txt"
 New-Item -ItemType File -Path $portableMarker -Force | Out-Null
+$version = ([xml](Get-Content -Raw $project)).Project.PropertyGroup.Version
+$zip = Join-Path $outDir "GammaToggleApp-v$version-Portable.zip"
+Compress-Archive -LiteralPath $exe,$portableMarker -DestinationPath $zip -Force
 
 Write-Host ""
 Write-Host "Done:" -ForegroundColor Green
 Write-Host "  $exe"
+Write-Host "  $zip"
 Write-Host "  Portable marker created: $portableMarker"
