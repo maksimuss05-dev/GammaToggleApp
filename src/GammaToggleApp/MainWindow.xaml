@@ -4,9 +4,9 @@
         xmlns:converters="clr-namespace:GammaToggleApp.Converters"
         xmlns:controls="clr-namespace:GammaToggleApp.Controls"
         Title="Gamma Toggle"
-        MinWidth="1240"
-        MinHeight="630"
-        ResizeMode="NoResize"
+        MinWidth="420"
+        MinHeight="280"
+        ResizeMode="CanResizeWithGrip"
         WindowStartupLocation="CenterScreen"
         WindowStyle="None"
         AllowsTransparency="False"
@@ -14,13 +14,14 @@
         SnapsToDevicePixels="True"
         TextOptions.TextFormattingMode="Display"
         TextOptions.TextRenderingMode="ClearType"
-        SizeToContent="WidthAndHeight"
+        Width="1240"
+        Height="760"
         Style="{StaticResource NeonWindow}">
     <WindowChrome.WindowChrome>
         <WindowChrome GlassFrameThickness="0"
                       CornerRadius="0"
-                      CaptionHeight="40"
-                      ResizeBorderThickness="0" />
+                      CaptionHeight="0"
+                      ResizeBorderThickness="6" />
     </WindowChrome.WindowChrome>
     <Window.Resources>
         <converters:BoolToVisibilityConverter x:Key="BoolToVis" />
@@ -95,19 +96,36 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
-        <Storyboard x:Key="NeonBorderSpinStoryboard" RepeatBehavior="Forever">
-            <DoubleAnimation Storyboard.TargetName="WindowBorderRotate"
-                             Storyboard.TargetProperty="Angle"
-                             From="0"
-                             To="360"
-                             Duration="{StaticResource NeonSpinDuration}" />
-        </Storyboard>
+        <DataTemplate x:Key="CardHeader">
+            <Border Background="Transparent" Padding="12,9,12,7" Cursor="Hand" ToolTip="Перетащить модуль"
+                    Tag="{Binding Tag, RelativeSource={RelativeSource AncestorType=GroupBox}}"
+                    PreviewMouseLeftButtonDown="CardGrip_MouseLeftButtonDown">
+                <TextBlock Text="{Binding}" TextWrapping="Wrap" FontWeight="SemiBold"
+                           Foreground="{DynamicResource AccentAmberBrush}" />
+            </Border>
+        </DataTemplate>
+        <Style x:Key="ModuleSeparator" TargetType="Separator">
+            <Setter Property="Margin" Value="0,9" />
+            <Setter Property="Background" Value="{DynamicResource BorderSubtleBrush}" />
+        </Style>
+        <Style x:Key="DashboardCard" TargetType="GroupBox">
+            <Setter Property="HeaderTemplate" Value="{StaticResource CardHeader}" />
+            <Setter Property="Margin" Value="0,0,0,8" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GroupBox">
+                        <Border Background="{DynamicResource BgElevatedBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                BorderThickness="1" CornerRadius="10">
+                            <StackPanel>
+                                <ContentPresenter ContentSource="Header" HorizontalAlignment="Stretch" />
+                                <ContentPresenter Margin="12,0,12,9" />
+                            </StackPanel>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </Window.Resources>
-    <Window.Triggers>
-        <EventTrigger RoutedEvent="FrameworkElement.Loaded">
-            <BeginStoryboard Storyboard="{StaticResource NeonBorderSpinStoryboard}" />
-        </EventTrigger>
-    </Window.Triggers>
 
     <Grid UseLayoutRounding="True" SnapsToDevicePixels="True">
         <Border Background="{DynamicResource BgPanelBrush}"
@@ -117,28 +135,9 @@
                 ClipToBounds="True"
                 SnapsToDevicePixels="True">
             <Grid>
-                <!-- Мягкое внутреннее янтарное кольцо -->
-                <Border Margin="4"
-                        BorderThickness="1"
-                        CornerRadius="11"
-                        IsHitTestVisible="False"
-                        SnapsToDevicePixels="True">
-                    <Border.BorderBrush>
-                        <LinearGradientBrush MappingMode="RelativeToBoundingBox">
-                            <LinearGradientBrush.RelativeTransform>
-                                <RotateTransform x:Name="WindowBorderRotate"
-                                                 CenterX="0.5"
-                                                 CenterY="0.5"
-                                                 Angle="0" />
-                            </LinearGradientBrush.RelativeTransform>
-                            <GradientStop Color="{DynamicResource AccentAmber}" Offset="0" />
-                            <GradientStop Color="{DynamicResource AccentAmberDim}" Offset="0.5" />
-                            <GradientStop Color="{DynamicResource AccentAmber}" Offset="1" />
-                        </LinearGradientBrush>
-                    </Border.BorderBrush>
-                </Border>
-
-                <Grid Margin="12,10,12,10">
+                <controls:AdaptiveLayout x:Name="DashboardViewport">
+                    <Border>
+                        <Grid Margin="12,10,12,10">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="40" />
                         <RowDefinition Height="*" />
@@ -177,7 +176,7 @@
                                            VerticalAlignment="Center"
                                            FontSize="11"
                                            Foreground="{DynamicResource TextMutedBrush}"
-                                            Text="v1.1" />
+                                            Text="v1.2" />
                             </StackPanel>
 
                             <!-- Center Part: System Monitor Badges -->
@@ -367,21 +366,20 @@
                         </Grid>
                     </Border>
 
-                    <!-- Main Content - 3 Columns -->
-                    <Grid Grid.Row="1" Margin="0,8,0,8">
+                    <Grid x:Name="CardsBoard" Grid.Row="1" Margin="0,8,0,0" ClipToBounds="True"
+                          Background="Transparent" Focusable="True" KeyboardNavigation.IsTabStop="False">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="315" />
-                            <ColumnDefinition Width="10" />
                             <ColumnDefinition Width="*" />
                             <ColumnDefinition Width="10" />
-                            <ColumnDefinition Width="350" />
+                            <ColumnDefinition Width="1.18*" />
+                            <ColumnDefinition Width="10" />
+                            <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-
-                        <!-- COLUMN 1: Profiles + Global Hotkey -->
-                        <StackPanel Grid.Column="0">
-                            <GroupBox Style="{StaticResource NeonGroupBox}"
-                                      Header="Профили гаммы"
-                                      Padding="12">
+                        <controls:SmoothScrollViewer x:Name="LeftCards" Grid.Column="0" Background="Transparent"
+                                                     PanningMode="VerticalOnly" Padding="0,0,2,0" ClipToBounds="True" VerticalContentAlignment="Top"
+                                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel VerticalAlignment="Top">
+                            <GroupBox Style="{StaticResource DashboardCard}" Tag="profiles" Header="Профили и Хоткеи">
                                 <StackPanel>
                                      <Grid Margin="0,0,0,10">
                                          <Grid.ColumnDefinitions>
@@ -479,30 +477,17 @@
                                     <ListBox x:Name="ProfilesListBox"
                                              SnapsToDevicePixels="True"
                                              UseLayoutRounding="True"
-                                             MinHeight="200"
+                                             Height="152"
                                              Style="{StaticResource ProfileTileListBox}"
                                              ItemTemplate="{StaticResource ProfileTileTemplate}"
                                              ItemsSource="{Binding Profiles}"
                                              SelectedItem="{Binding SelectedProfile, Mode=TwoWay}"
                                              SelectionChanged="ProfilesListBox_SelectionChanged"
-                                             MouseDoubleClick="ProfilesListBox_MouseDoubleClick">
-                                        <ListBox.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <controls:ProfileTilesPanel Columns="1" />
-                                            </ItemsPanelTemplate>
-                                        </ListBox.ItemsPanel>
-                                    </ListBox>
-                                </StackPanel>
-                            </GroupBox>
-
-                            <GroupBox Margin="0,10,0,0"
-                                      Style="{StaticResource NeonGroupBox}"
-                                      Header="Глобальный хоткей"
-                                      Padding="8">
-                                <StackPanel>
-                                    <TextBlock Style="{StaticResource SubtitleText}"
+                                             MouseDoubleClick="ProfilesListBox_MouseDoubleClick" />
+                                    <Separator Style="{StaticResource ModuleSeparator}" />
+                                    <TextBlock Style="{StaticResource SubtitleText}" TextWrapping="Wrap"
                                                Margin="0,0,0,4"
-                                               Text="Переключает гамму 1 и 2 в активном профиле." />
+                                               Text="Переключение гаммы 1 и 2" />
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                         <CheckBox x:Name="CtrlCheckBox" Style="{StaticResource NeonCheckBox}" Content="Ctrl" Margin="0,0,12,0" />
                                         <CheckBox x:Name="AltCheckBox" Style="{StaticResource NeonCheckBox}" Content="Alt" Margin="0,0,12,0" />
@@ -513,28 +498,80 @@
                                               Margin="0,2,0,0"
                                               Style="{StaticResource NeonComboBox}" />
 
-                                    <TextBlock Style="{StaticResource SubtitleText}"
+                                    <TextBlock Style="{StaticResource SubtitleText}" TextWrapping="Wrap"
                                                Margin="0,10,0,4"
-                                               Text="Включает/выключает Dark Corner Boost." />
+                                               Text="Переключение Dark Corner Boost" />
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
-                                        <CheckBox x:Name="CornerBoostCtrlCheckBox" Style="{StaticResource NeonCheckBox}" Content="Ctrl" Margin="0,0,12,0" Checked="CornerBoostModifiers_Changed" Unchecked="CornerBoostModifiers_Changed" />
-                                        <CheckBox x:Name="CornerBoostAltCheckBox" Style="{StaticResource NeonCheckBox}" Content="Alt" Margin="0,0,12,0" Checked="CornerBoostModifiers_Changed" Unchecked="CornerBoostModifiers_Changed" />
-                                        <CheckBox x:Name="CornerBoostShiftCheckBox" Style="{StaticResource NeonCheckBox}" Content="Shift" Margin="0,0,12,0" Checked="CornerBoostModifiers_Changed" Unchecked="CornerBoostModifiers_Changed" />
-                                        <CheckBox x:Name="CornerBoostWinCheckBox" Style="{StaticResource NeonCheckBox}" Content="Win" Margin="0,0,12,0" Checked="CornerBoostModifiers_Changed" Unchecked="CornerBoostModifiers_Changed" />
+                                        <CheckBox x:Name="CornerBoostCtrlCheckBox" Style="{StaticResource NeonCheckBox}" Content="Ctrl" Margin="0,0,12,0" />
+                                        <CheckBox x:Name="CornerBoostAltCheckBox" Style="{StaticResource NeonCheckBox}" Content="Alt" Margin="0,0,12,0" />
+                                        <CheckBox x:Name="CornerBoostShiftCheckBox" Style="{StaticResource NeonCheckBox}" Content="Shift" Margin="0,0,12,0" />
+                                        <CheckBox x:Name="CornerBoostWinCheckBox" Style="{StaticResource NeonCheckBox}" Content="Win" Margin="0,0,12,0" />
                                     </StackPanel>
                                     <ComboBox x:Name="CornerBoostHotkeyComboBox"
                                               Margin="0,2,0,0"
-                                              Style="{StaticResource NeonComboBox}"
-                                              SelectionChanged="CornerBoostHotkeyComboBox_SelectionChanged" />
+                                              Style="{StaticResource NeonComboBox}" />
                                 </StackPanel>
                             </GroupBox>
-                        </StackPanel>
-
-                        <!-- COLUMN 2: Profile Parameters -->
-                        <StackPanel Grid.Column="2">
-                            <GroupBox Style="{StaticResource NeonGroupBox}"
-                                      Header="Параметры профиля"
-                                      Padding="12">
+                            <GroupBox Style="{StaticResource DashboardCard}" Tag="osd" Header="Игровой OSD и Статус">
+                                <StackPanel>
+                                    <CheckBox x:Name="ShowGameOsdCheckBox" Style="{StaticResource NeonCheckBox}" IsChecked="True" Click="ShowGameOsdCheckBox_Click"
+                                              AutomationProperties.Name="Показывать OSD-уведомление в играх">
+                                        <TextBlock Text="Показывать OSD-уведомление в играх" TextWrapping="Wrap" />
+                                    </CheckBox>
+                                    <Grid Margin="0,6,0,0">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="44" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="Позиция" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <ComboBox x:Name="OsdPositionComboBox" Grid.Column="1" Grid.ColumnSpan="2" MinHeight="28"
+                                                  Style="{StaticResource NeonComboBox}" AutomationProperties.Name="Позиция OSD"
+                                                  SelectionChanged="OsdSetting_Changed" />
+                                        <TextBlock Grid.Row="1" Text="Длительность" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <Slider x:Name="OsdDurationSlider" Grid.Row="1" Grid.Column="1" Style="{StaticResource NeonSlider}"
+                                                Minimum="0.5" Maximum="4" Value="1.6" TickFrequency="0.1" IsSnapToTickEnabled="True"
+                                                IsMoveToPointEnabled="True" AutomationProperties.Name="Длительность OSD"
+                                                ValueChanged="OsdSetting_Changed" />
+                                        <TextBlock Grid.Row="1" Grid.Column="2" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding Value, ElementName=OsdDurationSlider, StringFormat={}{0:0.0} с}" />
+                                        <TextBlock Grid.Row="2" Text="Размер" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <ComboBox x:Name="OsdSizeComboBox" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" MinHeight="28"
+                                                  Style="{StaticResource NeonComboBox}" AutomationProperties.Name="Размер OSD"
+                                                  SelectionChanged="OsdSetting_Changed" />
+                                        <TextBlock Grid.Row="3" Text="Прозрачность" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                        <Slider x:Name="OsdOpacitySlider" Grid.Row="3" Grid.Column="1" Style="{StaticResource NeonSlider}"
+                                                Minimum="50" Maximum="100" Value="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                                                IsMoveToPointEnabled="True" AutomationProperties.Name="Прозрачность OSD"
+                                                ValueChanged="OsdSetting_Changed" />
+                                        <TextBlock Grid.Row="3" Grid.Column="2" TextAlignment="Right" VerticalAlignment="Center"
+                                                   Text="{Binding Value, ElementName=OsdOpacitySlider, StringFormat={}{0:0}%}" />
+                                    </Grid>
+                                    <Button Content="Тест OSD" Style="{StaticResource NeonSecondaryButton}" HorizontalAlignment="Right"
+                                            MinHeight="27" Padding="8,3" Margin="0,5,0,0" Click="TestOsd_Click" />
+                                    <Separator Style="{StaticResource ModuleSeparator}" />
+                                    <TextBlock x:Name="StatusTextBlock" Text="Неактивно" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                                    <Button x:Name="CheckUpdatesButton" HorizontalAlignment="Left" Margin="0,5,0,0"
+                                            Style="{StaticResource NeonSecondaryButton}" MinHeight="26" Padding="8,3"
+                                            Content="Проверить обновления" Click="CheckUpdatesButton_Click" />
+                                    <TextBlock x:Name="UpdateStatusTextBlock" Visibility="Collapsed" Margin="0,5,0,0"
+                                               TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                </StackPanel>
+                            </GroupBox>
+                            </StackPanel>
+                        </controls:SmoothScrollViewer>
+                        <controls:SmoothScrollViewer x:Name="MiddleCards" Grid.Column="2" Background="Transparent"
+                                                     PanningMode="VerticalOnly" Padding="0,0,2,0" ClipToBounds="True" VerticalContentAlignment="Top"
+                                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel VerticalAlignment="Top">
+                            <GroupBox Style="{StaticResource DashboardCard}" Tag="parameters" Header="Параметры профиля и RGB / Пресеты">
                                 <StackPanel>
                                      <!-- Название профиля -->
                                      <TextBlock Margin="0,0,0,4"
@@ -681,11 +718,10 @@
                                                     Margin="0,0,8,0"
                                                     Foreground="{DynamicResource TextMutedBrush}"
                                                     FontSize="11"
-                                                    Text="Shadow Boost интенсивность (%)" />
+                                                    Text="Shadow Boost (%)" />
                                         <Slider x:Name="ShadowBoostSlider"
                                                 Grid.Column="1"
                                                 VerticalAlignment="Center"
-                                                MinWidth="120"
                                                 Style="{StaticResource NeonSlider}"
                                                 Minimum="0"
                                                 Maximum="100"
@@ -707,48 +743,80 @@
                                             Style="{StaticResource NeonSecondaryButton}"
                                             Content="Активировать профиль"
                                             Click="ActivateProfileButton_Click" />
+                                    <Separator Style="{StaticResource ModuleSeparator}" />
+                                    <Expander Header="Цветовые каналы (RGB), Anti-Haze и Пресеты"
+                                              IsEnabled="{Binding HasSelectedProfile}"
+                                              Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,0">
+                                        <Border Background="{DynamicResource BgPanelBrush}"
+                                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                                BorderThickness="1" CornerRadius="8" Padding="10" Margin="0,6,0,0">
+                                            <StackPanel>
+                                                <Grid>
+                                                    <ComboBox x:Name="GammaPresetComboBox" Style="{StaticResource NeonComboBox}" MinHeight="30"
+                                                              AutomationProperties.Name="Выбрать пресет"
+                                                              DisplayMemberPath="Name" SelectionChanged="GammaPresetComboBox_SelectionChanged" />
+                                                    <TextBlock Text="Выбрать пресет" Margin="12,0,36,0" VerticalAlignment="Center"
+                                                               Foreground="{DynamicResource TextMutedBrush}" IsHitTestVisible="False" />
+                                                </Grid>
+                                                <Grid Margin="0,8,0,6">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="42" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                        <RowDefinition Height="Auto" />
+                                                    </Grid.RowDefinitions>
+                                                    <TextBlock Grid.Row="0" Text="R" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                    <Slider x:Name="RedSlider" Grid.Row="0" Grid.Column="1"
+                                                            Style="{StaticResource NeonSlider}" Minimum="50" Maximum="150" Value="100"
+                                                            IsSnapToTickEnabled="True" TickFrequency="1" IsMoveToPointEnabled="True"
+                                                            AutomationProperties.Name="R" ValueChanged="ColorSlider_ValueChanged" />
+                                                    <TextBlock Grid.Row="0" Grid.Column="2" TextAlignment="Right" VerticalAlignment="Center"
+                                                               Text="{Binding Value, ElementName=RedSlider, StringFormat={}{0:0}%}" />
+                                                    <TextBlock Grid.Row="1" Text="G" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                    <Slider x:Name="GreenSlider" Grid.Row="1" Grid.Column="1"
+                                                            Style="{StaticResource NeonSlider}" Minimum="50" Maximum="150" Value="100"
+                                                            IsSnapToTickEnabled="True" TickFrequency="1" IsMoveToPointEnabled="True"
+                                                            AutomationProperties.Name="G" ValueChanged="ColorSlider_ValueChanged" />
+                                                    <TextBlock Grid.Row="1" Grid.Column="2" TextAlignment="Right" VerticalAlignment="Center"
+                                                               Text="{Binding Value, ElementName=GreenSlider, StringFormat={}{0:0}%}" />
+                                                    <TextBlock Grid.Row="2" Text="B" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                    <Slider x:Name="BlueSlider" Grid.Row="2" Grid.Column="1"
+                                                            Style="{StaticResource NeonSlider}" Minimum="50" Maximum="150" Value="100"
+                                                            IsSnapToTickEnabled="True" TickFrequency="1" IsMoveToPointEnabled="True"
+                                                            AutomationProperties.Name="B" ValueChanged="ColorSlider_ValueChanged" />
+                                                    <TextBlock Grid.Row="2" Grid.Column="2" TextAlignment="Right" VerticalAlignment="Center"
+                                                               Text="{Binding Value, ElementName=BlueSlider, StringFormat={}{0:0}%}" />
+                                                    <TextBlock Grid.Row="3" Text="Детализация теней" VerticalAlignment="Center" Margin="0,0,8,0" />
+                                                    <Slider x:Name="ShadowContrastSlider" Grid.Row="3" Grid.Column="1"
+                                                            Style="{StaticResource NeonSlider}" Minimum="0" Maximum="100" Value="0"
+                                                            IsSnapToTickEnabled="True" TickFrequency="1" IsMoveToPointEnabled="True"
+                                                            AutomationProperties.Name="Детализация теней (Anti-Haze)" ValueChanged="ColorSlider_ValueChanged" />
+                                                    <TextBlock Grid.Row="3" Grid.Column="2" TextAlignment="Right" VerticalAlignment="Center"
+                                                               Text="{Binding Value, ElementName=ShadowContrastSlider, StringFormat={}{0:0}%}" />
+                                                </Grid>
+                                                <Button Style="{StaticResource NeonSecondaryButton}" HorizontalAlignment="Right" MinHeight="28" Padding="10,4"
+                                                        Content="Сбросить RGB и Anti-Haze" Click="ResetColorButton_Click" />
+                                            </StackPanel>
+                                        </Border>
+                                    </Expander>
                                 </StackPanel>
                             </GroupBox>
-                        </StackPanel>
-
-                        <!-- COLUMN 3: Gamma Curve + Settings + Status -->
-                        <StackPanel Grid.Column="4">
-                            <!-- Кривая гаммы (155px) -->
-                            <Border x:Name="GammaCurveCard"
-                                    Margin="0,0,0,10"
-                                    Padding="10,8"
-                                    Background="{DynamicResource BgDarkBrush}"
-                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="12"
-                                    Height="155"
-                                    SnapsToDevicePixels="True">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="*" />
-                                    </Grid.RowDefinitions>
-
-                                    <TextBlock Grid.Row="0"
-                                               Margin="0,0,0,6"
-                                               FontSize="11"
-                                               FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AccentAmberBrush}"
-                                               Text="Кривая гаммы" />
-
-                                    <Canvas x:Name="GammaCurveCanvas"
-                                            Grid.Row="1"
-                                            ClipToBounds="True"
-                                            Loaded="GammaCurveCanvas_Loaded"
-                                            SizeChanged="GammaCurveCanvas_SizeChanged" />
-                                </Grid>
-                            </Border>
-
-                            <!-- Настройки -->
-                            <GroupBox Margin="0,0,0,10"
-                                      Style="{StaticResource NeonGroupBox}"
-                                      Header="Настройки"
-                                      Padding="12">
+                            <GroupBox x:Name="GammaCurveCard" Style="{StaticResource DashboardCard}" Tag="curve" Header="Кривая гаммы">
+                                <Canvas x:Name="GammaCurveCanvas" Height="112" ClipToBounds="True"
+                                        Loaded="GammaCurveCanvas_Loaded" SizeChanged="GammaCurveCanvas_SizeChanged" />
+                            </GroupBox>
+                            </StackPanel>
+                        </controls:SmoothScrollViewer>
+                        <controls:SmoothScrollViewer x:Name="RightCards" Grid.Column="4" Background="Transparent"
+                                                     PanningMode="VerticalOnly" Padding="0,0,2,0" ClipToBounds="True" VerticalContentAlignment="Top"
+                                                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel VerticalAlignment="Top">
+                            <GroupBox Style="{StaticResource DashboardCard}" Tag="settings" Header="Настройки">
                                   <Grid>
                                       <Grid.ColumnDefinitions>
                                           <ColumnDefinition Width="*" />
@@ -756,6 +824,10 @@
                                           <ColumnDefinition Width="*" />
                                       </Grid.ColumnDefinitions>
                                       <Grid.RowDefinitions>
+                                          <RowDefinition Height="Auto" />
+                                          <RowDefinition Height="Auto" />
+                                          <RowDefinition Height="Auto" />
+                                          <RowDefinition Height="Auto" />
                                           <RowDefinition Height="Auto" />
                                           <RowDefinition Height="Auto" />
                                           <RowDefinition Height="Auto" />
@@ -774,8 +846,8 @@
                                                  Text="Тема оформления" />
                                       <ComboBox x:Name="ThemeComboBox"
                                                 Grid.Row="0" Grid.Column="0"
-                                                Margin="0,20,0,4"
-                                                Height="28"
+                                                Margin="0,17,0,4"
+                                                Height="28" MinHeight="28"
                                                 Style="{StaticResource NeonComboBox}"
                                                 SelectionChanged="ThemeComboBox_SelectionChanged" />
                                       <TextBlock Grid.Row="0" Grid.Column="2"
@@ -785,8 +857,8 @@
                                                  Text="Цвет акцента" />
                                       <ComboBox x:Name="AccentComboBox"
                                                 Grid.Row="0" Grid.Column="2"
-                                                Margin="0,20,0,4"
-                                                Height="28"
+                                                Margin="0,17,0,4"
+                                                Height="28" MinHeight="28"
                                                 Style="{StaticResource NeonComboBox}"
                                                 SelectionChanged="AccentComboBox_SelectionChanged" />
 
@@ -798,8 +870,8 @@
                                                  Text="Фоновый снег (FPS)" />
                                       <ComboBox x:Name="SnowComboBox"
                                                 Grid.Row="1" Grid.Column="0"
-                                                Margin="0,20,0,4"
-                                                Height="28"
+                                                Margin="0,17,0,4"
+                                                Height="28" MinHeight="28"
                                                 Style="{StaticResource NeonComboBox}"
                                                 SelectionChanged="SnowComboBox_SelectionChanged" />
                                       <TextBlock Grid.Row="1" Grid.Column="2"
@@ -809,8 +881,8 @@
                                                  Text="Цвет снега" />
                                       <ComboBox x:Name="SnowColorComboBox"
                                                 Grid.Row="1" Grid.Column="2"
-                                                Margin="0,20,0,4"
-                                                Height="28"
+                                                Margin="0,17,0,4"
+                                                Height="28" MinHeight="28"
                                                 Style="{StaticResource NeonComboBox}"
                                                 SelectionChanged="SnowColorComboBox_SelectionChanged" />
 
@@ -822,8 +894,8 @@
                                                  Text="Форма частиц" />
                                       <ComboBox x:Name="SnowShapeComboBox"
                                                 Grid.Row="2" Grid.Column="0"
-                                                Margin="0,20,0,4"
-                                                Height="28"
+                                                Margin="0,17,0,4"
+                                                Height="28" MinHeight="28"
                                                 Style="{StaticResource NeonComboBox}"
                                                 SelectionChanged="SnowShapeComboBox_SelectionChanged" />
                                       <TextBlock Grid.Row="2" Grid.Column="2"
@@ -833,8 +905,8 @@
                                                  Text="Направление" />
                                       <ComboBox x:Name="SnowDirectionComboBox"
                                                 Grid.Row="2" Grid.Column="2"
-                                                Margin="0,20,0,4"
-                                                Height="28"
+                                                Margin="0,17,0,4"
+                                                Height="28" MinHeight="28"
                                                 Style="{StaticResource NeonComboBox}"
                                                 SelectionChanged="SnowDirectionComboBox_SelectionChanged" />
 
@@ -845,7 +917,7 @@
                                                  FontSize="11"
                                                  Text="Скорость частиц" />
                                       <Grid Grid.Row="3" Grid.Column="0"
-                                            Margin="0,20,0,4">
+                                            Margin="0,17,0,4">
                                           <Grid.ColumnDefinitions>
                                               <ColumnDefinition Width="*" />
                                               <ColumnDefinition Width="Auto" />
@@ -876,7 +948,7 @@
                                                  FontSize="11"
                                                  Text="Качание частиц" />
                                       <Grid Grid.Row="3" Grid.Column="2"
-                                            Margin="0,20,0,4">
+                                            Margin="0,17,0,4">
                                           <Grid.ColumnDefinitions>
                                               <ColumnDefinition Width="*" />
                                               <ColumnDefinition Width="Auto" />
@@ -910,8 +982,8 @@
                                                  Text="Размер частиц" />
                                       <ComboBox x:Name="SnowScaleComboBox"
                                                 Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="3"
-                                                Margin="0,20,0,4"
-                                                Height="28"
+                                                Margin="0,17,0,4"
+                                                Height="28" MinHeight="28"
                                                 Style="{StaticResource NeonComboBox}"
                                                 SelectionChanged="SnowScaleComboBox_SelectionChanged" />
 
@@ -920,42 +992,47 @@
                                                 Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="3"
                                                 Margin="0,3,0,0"
                                                 Style="{StaticResource NeonCheckBox}"
-                                                Content="Сворачивать в трей при сворачивании"
-                                                Checked="BehaviorSetting_Changed"
-                                                Unchecked="BehaviorSetting_Changed" />
+                                                Checked="BehaviorSetting_Changed" Unchecked="BehaviorSetting_Changed">
+                                          <TextBlock Text="Сворачивать в трей при сворачивании" TextWrapping="Wrap" />
+                                      </CheckBox>
                                       <CheckBox x:Name="AutostartCheckBox"
                                                 Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="3"
                                                 Margin="0,3,0,0"
                                                 Style="{StaticResource NeonCheckBox}"
-                                                Content="Запускать при включении компьютера"
-                                                Checked="BehaviorSetting_Changed"
-                                                Unchecked="BehaviorSetting_Changed" />
+                                                Checked="BehaviorSetting_Changed" Unchecked="BehaviorSetting_Changed">
+                                          <TextBlock Text="Запускать при включении компьютера" TextWrapping="Wrap" />
+                                      </CheckBox>
                                       <CheckBox x:Name="GammaLockCheckBox"
                                                 Grid.Row="7" Grid.Column="0" Grid.ColumnSpan="3"
                                                 Margin="0,3,0,0"
                                                 Style="{StaticResource NeonCheckBox}"
-                                                Content="Gamma Lock (защита от сброса гаммы играми)"
-                                                IsChecked="True"
-                                                Checked="BehaviorSetting_Changed"
-                                                Unchecked="BehaviorSetting_Changed" />
+                                                IsChecked="True" Checked="BehaviorSetting_Changed" Unchecked="BehaviorSetting_Changed">
+                                          <TextBlock Text="Gamma Lock (защита от сброса гаммы играми)" TextWrapping="Wrap" />
+                                      </CheckBox>
+                                      <ComboBox x:Name="TargetMonitorComboBox" Grid.Row="8" Grid.ColumnSpan="3"
+                                                Style="{StaticResource NeonComboBox}" MinHeight="30" Margin="0,7,0,0"
+                                                AutomationProperties.Name="Целевой монитор" DisplayMemberPath="Label"
+                                                SelectionChanged="TargetMonitorComboBox_SelectionChanged" />
+                                      <TextBlock Grid.Row="9" Grid.ColumnSpan="3" Margin="0,3,0,0" TextWrapping="Wrap"
+                                                 Foreground="{DynamicResource TextMutedBrush}"
+                                                 Text="{Binding SelectedItem.Details, ElementName=TargetMonitorComboBox}" />
+                                      <StackPanel Grid.Row="10" Grid.ColumnSpan="3" Margin="0,6,0,0">
+                                          <DockPanel>
+                                              <TextBlock DockPanel.Dock="Right" Text="{Binding Value, ElementName=UiScaleSlider, StringFormat={}{0:0}%}" />
+                                              <TextBlock Text="Масштаб интерфейса" />
+                                          </DockPanel>
+                                          <Slider x:Name="UiScaleSlider" Style="{StaticResource NeonSlider}"
+                                                  Minimum="80" Maximum="130" Value="100" SmallChange="5" LargeChange="5"
+                                                  TickFrequency="5" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
+                                                  AutomationProperties.Name="Масштаб интерфейса" ValueChanged="UiScaleSlider_ValueChanged" />
+                                      </StackPanel>
+                                      <Button Grid.Row="11" Grid.ColumnSpan="3" HorizontalAlignment="Left" Margin="0,6,0,0"
+                                              Style="{StaticResource NeonSecondaryButton}" MinHeight="27" Padding="8,3"
+                                              Content="Сбросить раскладку" Click="ResetCardLayout_Click" />
                                   </Grid>
                             </GroupBox>
-
-                            <!-- Статус - растягивается -->
-                            <Border Style="{StaticResource StatusPanel}"
-                                    VerticalAlignment="Stretch">
-                                <StackPanel>
-                                    <TextBlock FontWeight="SemiBold"
-                                               Foreground="{DynamicResource AccentAmberBrush}"
-                                               Text="Статус" />
-                                    <TextBlock x:Name="StatusTextBlock"
-                                               Margin="0,8,0,0"
-                                               Foreground="{DynamicResource TextPrimaryBrush}"
-                                               Text="Неактивно"
-                                               TextWrapping="Wrap" />
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
+                            </StackPanel>
+                        </controls:SmoothScrollViewer>
                     </Grid>
 
                     <!-- Bottom Action Bar -->
@@ -995,7 +1072,11 @@
                                 ToolTip="Скрыть в трей"
                                 Click="HideToTrayButton_Click" />
                     </Grid>
-                </Grid>
+                    <Canvas x:Name="DraggedCardLayer" Grid.Row="1" Margin="0,8,0,0" Panel.ZIndex="5"
+                            ClipToBounds="True" IsHitTestVisible="False" />
+                        </Grid>
+                    </Border>
+                </controls:AdaptiveLayout>
             </Grid>
         </Border>
 
@@ -1004,8 +1085,8 @@
                                     Grid.RowSpan="99"
                                     Grid.ColumnSpan="99"
                                     Panel.ZIndex="999"
-                                    IsHitTestVisible="False"
-                                    SnowEnabled="True"
-                                    RefreshRate="{Binding SnowRefreshRate, Mode=OneWay}" />
+                                    IsHitTestVisible="False" />
+        <ResizeGrip HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                    Foreground="{DynamicResource TextMutedBrush}" WindowChrome.ResizeGripDirection="BottomRight" />
     </Grid>
 </Window>

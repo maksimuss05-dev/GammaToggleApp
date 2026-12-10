@@ -63,3 +63,10 @@ C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\GammaTogg
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\GammaToggleApp.genruntimeconfig.cache
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\ref\GammaToggleApp.dll
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\GammaToggleApp.sourcelink.json
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\OsdOverlayWindow.baml
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\OsdOverlayWindow.g.cs
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\Controls\GuideDemo.baml
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\Controls\NightLandscape.baml
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\HelpWindow.baml
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\Controls\GuideDemo.g.cs
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Debug\net8.0-windows\HelpWindow.g.cs

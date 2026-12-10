@@ -13,6 +13,7 @@ public sealed class ProfileItemViewModel : INotifyPropertyChanged
     private bool _isActive;
     private bool _darkCornerBoost;
     private int _shadowBoostLevel;
+    private ColorCorrection _color;
     private bool _isDefaultDesktop;
     private string _attachedProcesses;
 
@@ -26,6 +27,7 @@ public sealed class ProfileItemViewModel : INotifyPropertyChanged
         _isActive = isActive;
         _darkCornerBoost = profile.DarkCornerBoost;
         _shadowBoostLevel = profile.ShadowBoostLevel;
+        _color = new ColorCorrection(profile.Red, profile.Green, profile.Blue, profile.ShadowContrast).Normalize();
         _isDefaultDesktop = profile.IsDefaultDesktop;
         _attachedProcesses = profile.AttachedProcesses ?? string.Empty;
     }
@@ -160,6 +162,22 @@ public sealed class ProfileItemViewModel : INotifyPropertyChanged
         }
     }
 
+    public ColorCorrection Color
+    {
+        get => _color;
+        set
+        {
+            var normalized = value.Normalize();
+            if (_color == normalized)
+            {
+                return;
+            }
+
+            _color = normalized;
+            OnPropertyChanged();
+        }
+    }
+
     public bool IsDefaultDesktop
     {
         get => _isDefaultDesktop;
@@ -200,6 +218,10 @@ public sealed class ProfileItemViewModel : INotifyPropertyChanged
             UseFirstGamma = UseFirstGamma,
             DarkCornerBoost = DarkCornerBoost,
             ShadowBoostLevel = ShadowBoostLevel,
+            Red = Color.Red,
+            Green = Color.Green,
+            Blue = Color.Blue,
+            ShadowContrast = Color.ShadowContrast,
             IsDefaultDesktop = IsDefaultDesktop,
             AttachedProcesses = AttachedProcesses.Trim()
         };

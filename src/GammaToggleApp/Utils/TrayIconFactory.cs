@@ -1,5 +1,6 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
+using System.Runtime.InteropServices;
 
 namespace GammaToggleApp.Utils;
 
@@ -24,7 +25,18 @@ public static class TrayIconFactory
         }
 
         var handle = bitmap.GetHicon();
-        var icon = Icon.FromHandle(handle);
-        return (Icon)icon.Clone();
+        try
+        {
+            using var icon = Icon.FromHandle(handle);
+            return (Icon)icon.Clone();
+        }
+        finally
+        {
+            _ = DestroyIcon(handle);
+        }
     }
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DestroyIcon(IntPtr icon);
 }

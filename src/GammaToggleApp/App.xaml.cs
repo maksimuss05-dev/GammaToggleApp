@@ -292,7 +292,6 @@ public partial class App : System.Windows.Application
         try
         {
             FileLogger.Instance.Info("Application shutting down");
-            _gammaController?.RestoreDefaultGamma();
             _gammaController?.Dispose();
         }
         catch (Exception ex)

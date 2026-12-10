@@ -1,0 +1,20 @@
+﻿<DrawingImage xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+ <DrawingImage.Drawing>
+  <DrawingGroup>
+   <GeometryDrawing Geometry="M0,0 H480 V150 H0 Z">
+    <GeometryDrawing.Brush><LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#080D18" Offset="0"/><GradientStop Color="#212C3D" Offset=".65"/><GradientStop Color="#101818" Offset="1"/></LinearGradientBrush></GeometryDrawing.Brush>
+   </GeometryDrawing>
+   <GeometryDrawing Brush="#AAB4BF" Geometry="M25,28 h1 v1 h-1z M49,17 h1 v1 h-1z M83,37 h1 v1 h-1z M132,18 h1 v1 h-1z M158,44 h1 v1 h-1z M185,12 h1 v1 h-1z M222,33 h1 v1 h-1z M256,9 h1 v1 h-1z M302,28 h1 v1 h-1z M351,12 h1 v1 h-1z M375,36 h1 v1 h-1z M408,20 h1 v1 h-1z M445,44 h1 v1 h-1z"/>
+   <GeometryDrawing Brush="#9BA4B2" Geometry="M106,22 A8,8 0 1 0 115,31 A10,10 0 0 1 106,22 Z"/>
+   <GeometryDrawing Brush="#18252B" Geometry="M0,90 Q38,59 81,76 T164,73 L213,82 249,68 269,75 310,62 344,71 389,60 429,68 480,59 V150 H0 Z"/>
+   <GeometryDrawing Brush="#10191A" Geometry="M310,87 L316,51 H333 L341,89 H338 L333,71 H317 L313,87 Z M315,47 H335 V52 H315 Z M317,46 V37 L326,33 334,37 V46 H331 V39 H321 V46 Z M316,67 L332,54 333,57 318,70 Z M318,56 L333,67 332,70 318,59 Z"/>
+   <GeometryDrawing Brush="#131C1D" Geometry="M0,84 Q77,74 134,89 T249,87 Q293,72 348,85 T480,76 V150 H0 Z"/>
+   <GeometryDrawing Brush="#101819" Geometry="M0,96 L8,83 13,86 23,64 30,81 35,72 42,87 50,64 58,85 67,69 74,87 79,77 89,93 96,78 106,92 113,75 121,91 130,78 141,93 150,84 160,94 168,85 175,94 184,85 195,95 204,85 215,98 225,88 233,98 244,88 258,99 270,86 280,98 288,86 299,95 307,81 317,93 327,78 339,93 348,77 359,90 366,72 378,90 388,68 400,89 411,70 422,86 436,64 449,88 460,67 474,83 480,72 V150 H0 Z"/>
+   <GeometryDrawing Brush="#101717" Geometry="M0,103 Q87,84 152,101 T303,98 Q366,87 408,96 T480,85 V150 H0 Z"/>
+   <GeometryDrawing Brush="#060A0B" Geometry="M259,85 A2,2 0 1 1 263,85 A2,2 0 1 1 259,85 Z M259,88 L263,87 265,92 267,94 266,95 263,93 263,96 265,101 263,102 261,97 259,102 257,102 259,95 258,92 256,95 255,94 Z"/>
+   <GeometryDrawing Brush="#080E10" Geometry="M0,116 Q66,98 130,115 T251,113 Q322,96 374,108 T480,100 V150 H0 Z"/>
+   <GeometryDrawing Brush="#05090B" Geometry="M19,45 L10,67 15,65 4,83 12,80 0,102 15,98 15,119 22,119 22,99 39,103 26,82 33,85 23,66 28,69 Z M69,69 L61,86 65,85 54,102 61,100 51,114 66,111 66,126 72,126 72,111 86,115 76,99 81,102 73,86 77,88 Z M437,55 L429,74 433,73 422,92 429,89 416,108 433,104 433,124 440,124 440,105 457,109 445,90 451,93 441,74 446,77 Z M474,41 L462,67 469,64 453,88 462,85 447,109 468,104 468,127 477,127 477,104 480,106 V56 Z"/>
+   <GeometryDrawing Brush="#050809" Geometry="M0,128 Q52,112 116,127 T245,129 Q328,111 394,122 T480,114 V150 H0 Z"/>
+  </DrawingGroup>
+ </DrawingImage.Drawing>
+</DrawingImage>

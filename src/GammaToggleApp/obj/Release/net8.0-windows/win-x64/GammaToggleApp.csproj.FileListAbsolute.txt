@@ -963,3 +963,10 @@ C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\GammaToggleApp.genruntimeconfig.cache
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\ref\GammaToggleApp.dll
 C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\GammaToggleApp.sourcelink.json
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\Controls\GuideDemo.baml
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\Controls\NightLandscape.baml
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\HelpWindow.baml
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\OsdOverlayWindow.baml
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\Controls\GuideDemo.g.cs
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\HelpWindow.g.cs
+C:\Projects\GammaToggleApp\src\GammaToggleApp\obj\Release\net8.0-windows\win-x64\OsdOverlayWindow.g.cs

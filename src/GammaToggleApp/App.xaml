@@ -1,7 +1,6 @@
 <Application x:Class="GammaToggleApp.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:controls="clr-namespace:GammaToggleApp.Controls"
              ShutdownMode="OnMainWindowClose">
     <Application.Resources>
         <Duration x:Key="GlowFadeIn">0:0:0.22</Duration>
@@ -297,8 +296,9 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="CheckBox">
-                        <StackPanel Orientation="Horizontal">
+                        <DockPanel>
                             <Border x:Name="box"
+                                    DockPanel.Dock="Left"
                                     Width="17"
                                     Height="17"
                                     Margin="0,0,8,0"
@@ -322,7 +322,7 @@
                             </Border>
                             <ContentPresenter VerticalAlignment="Center"
                                               RecognizesAccessKey="True" />
-                        </StackPanel>
+                        </DockPanel>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsChecked" Value="True">
                                 <Setter TargetName="checkMark" Property="Visibility" Value="Visible" />
@@ -553,8 +553,7 @@
         </Style>
 
         <Style x:Key="ProfileTileCard" TargetType="Border">
-            <Setter Property="Width" Value="{x:Static controls:ProfileTilesPanel.TileWidth}" />
-            <Setter Property="Height" Value="{x:Static controls:ProfileTilesPanel.TileHeight}" />
+            <Setter Property="Height" Value="70" />
             <Setter Property="Padding" Value="12,10" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="VerticalAlignment" Value="Center" />
@@ -567,7 +566,6 @@
             <Setter Property="UseLayoutRounding" Value="True" />
             <Setter Property="RenderOptions.BitmapScalingMode" Value="HighQuality" />
             <Setter Property="RenderOptions.EdgeMode" Value="Unspecified" />
-            <Setter Property="Margin" Value="0,0,0,8" />
             <Style.Triggers>
                 <DataTrigger Binding="{Binding IsActive}" Value="True">
                     <Setter Property="BorderBrush" Value="{DynamicResource AccentAmberBrush}" />
@@ -583,15 +581,6 @@
             </Style.Triggers>
         </Style>
 
-        <Style x:Key="ProfileTilesHost" TargetType="Border">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Padding" Value="10" />
-            <Setter Property="MinHeight" Value="100" />
-            <Setter Property="SnapsToDevicePixels" Value="False" />
-            <Setter Property="UseLayoutRounding" Value="False" />
-        </Style>
-
         <Style x:Key="ProfileTileListBox" TargetType="ListBox">
             <Setter Property="OverridesDefaultStyle" Value="True" />
             <Setter Property="Background" Value="Transparent" />
@@ -602,7 +591,9 @@
             <Setter Property="UseLayoutRounding" Value="True" />
             <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
             <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
-            <Setter Property="ScrollViewer.CanContentScroll" Value="False" />
+            <Setter Property="ScrollViewer.CanContentScroll" Value="True" />
+            <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling" />
+            <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel" />
             <Setter Property="ItemContainerStyle">
                 <Setter.Value>
                     <Style TargetType="ListBoxItem">
@@ -636,7 +627,7 @@
                                       Focusable="False"
                                       HorizontalScrollBarVisibility="Disabled"
                                       VerticalScrollBarVisibility="Auto"
-                                      CanContentScroll="False"
+                                      CanContentScroll="{TemplateBinding ScrollViewer.CanContentScroll}"
                                       SnapsToDevicePixels="True"
                                       UseLayoutRounding="True">
                             <ItemsPresenter SnapsToDevicePixels="True"
@@ -648,7 +639,7 @@
             <Setter Property="ItemsPanel">
                 <Setter.Value>
                     <ItemsPanelTemplate>
-                        <controls:ProfileTilesPanel Columns="2" />
+                        <VirtualizingStackPanel />
                     </ItemsPanelTemplate>
                 </Setter.Value>
             </Setter>

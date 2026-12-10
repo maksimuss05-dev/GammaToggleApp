@@ -19,6 +19,14 @@ public sealed class GammaProfile
     /// <summary>Интенсивность Shadow Boost (0-100%).</summary>
     public int ShadowBoostLevel { get; set; } = 50;
 
+    public int Red { get; set; } = 100;
+
+    public int Green { get; set; } = 100;
+
+    public int Blue { get; set; } = 100;
+
+    public int ShadowContrast { get; set; }
+
     // Legacy single-gamma profiles (migration only)
     public int GammaValue { get; set; }
 
@@ -40,6 +48,10 @@ public sealed class GammaProfile
             UseFirstGamma = UseFirstGamma,
             DarkCornerBoost = DarkCornerBoost,
             ShadowBoostLevel = ShadowBoostLevel,
+            Red = Red,
+            Green = Green,
+            Blue = Blue,
+            ShadowContrast = ShadowContrast,
             IsDefaultDesktop = IsDefaultDesktop,
             AttachedProcesses = AttachedProcesses
         };

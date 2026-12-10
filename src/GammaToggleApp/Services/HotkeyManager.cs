@@ -14,7 +14,10 @@ public sealed class HotkeyManager : IDisposable
     private const int ErrorHotkeyAlreadyRegistered = 1409;
 
     private HwndSource? _source;
+    private readonly Dictionary<int, HotkeyDefinition> _registered = new();
     private bool _disposed;
+
+    internal HotkeyDefinition? RegisteredGamma => _registered.GetValueOrDefault(HotkeyIdGamma);
 
     public event EventHandler? GammaHotkeyPressed;
     public event EventHandler? CornerBoostHotkeyPressed;
@@ -29,12 +32,25 @@ public sealed class HotkeyManager : IDisposable
 
     public HotkeyRegisterResult RegisterGamma(Window window, HotkeyDefinition hotkey)
     {
-        return Register(window, hotkey, HotkeyIdGamma, h => GammaHotkeyPressed?.Invoke(this, h));
+        return Register(window, (HotkeyIdGamma, hotkey));
     }
 
     public HotkeyRegisterResult RegisterCornerBoost(Window window, HotkeyDefinition hotkey)
     {
-        return Register(window, hotkey, HotkeyIdCornerBoost, h => CornerBoostHotkeyPressed?.Invoke(this, h));
+        return Register(window, (HotkeyIdCornerBoost, hotkey.Key == Key.None ? null : hotkey));
+    }
+
+    internal HotkeyRegisterResult RegisterHotkeys(Window window, HotkeyDefinition gamma, HotkeyDefinition? cornerBoost)
+    {
+        if (cornerBoost?.Key == Key.None)
+        {
+            cornerBoost = null;
+        }
+        if (gamma == cornerBoost)
+        {
+            return HotkeyRegisterResult.Fail("Назначьте разные хоткеи для гаммы и Dark Corner Boost.");
+        }
+        return Register(window, (HotkeyIdGamma, gamma), (HotkeyIdCornerBoost, cornerBoost));
     }
 
     public void UnregisterGamma()
@@ -53,43 +69,95 @@ public sealed class HotkeyManager : IDisposable
         UnregisterCornerBoost();
     }
 
-    private HotkeyRegisterResult Register(Window window, HotkeyDefinition hotkey, int hotkeyId, Action<EventArgs> onPressed)
+    private HotkeyRegisterResult Register(Window window, params (int Id, HotkeyDefinition? Hotkey)[] requested)
     {
-        var helper = new WindowInteropHelper(window);
-        _source = HwndSource.FromHwnd(helper.Handle);
-        if (_source is null)
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        var handle = new WindowInteropHelper(window).Handle;
+        if (handle == IntPtr.Zero || HwndSource.FromHwnd(handle) is not { IsDisposed: false } source)
         {
             return HotkeyRegisterResult.Fail("Окно приложения ещё не готово для регистрации хоткея.");
         }
 
-        _source.AddHook(WndProc);
-        var vk = (uint)KeyInterop.VirtualKeyFromKey(hotkey.Key);
-        var modifiers = (uint)hotkey.Modifiers;
-
-        if (RegisterHotKey(helper.Handle, hotkeyId, modifiers, vk))
+        if (!ReferenceEquals(source, _source))
         {
-            return HotkeyRegisterResult.Ok();
+            UnregisterAll();
+            if (_source is { IsDisposed: false } previous)
+            {
+                previous.RemoveHook(WndProc);
+            }
+            _source = source;
+            _source.AddHook(WndProc);
         }
 
-        var errorCode = Marshal.GetLastWin32Error();
-        var message = errorCode switch
-        {
-            ErrorHotkeyAlreadyRegistered =>
-                $"Сочетание {hotkey} уже занято другой программой. Выберите другую клавишу или модификаторы.",
-            _ => $"Не удалось зарегистрировать {hotkey} (код Windows: {errorCode})."
-        };
+        var changes = requested.Select(item => (item.Id, item.Hotkey, Previous: _registered.GetValueOrDefault(item.Id)))
+            .Where(item => item.Hotkey != item.Previous)
+            .ToArray();
 
-        return HotkeyRegisterResult.Fail(message);
+        // Free changed IDs before registering either new key, including when their combinations are swapped.
+        foreach (var change in changes)
+        {
+            Unregister(change.Id);
+        }
+
+        foreach (var change in changes)
+        {
+            if (change.Hotkey is not { } hotkey)
+            {
+                continue;
+            }
+
+            var errorCode = TryRegister(handle, change.Id, hotkey);
+            if (errorCode is null)
+            {
+                continue;
+            }
+
+            foreach (var item in changes)
+            {
+                Unregister(item.Id);
+            }
+
+            var restored = true;
+            foreach (var item in changes)
+            {
+                if (item.Previous is { } oldHotkey && TryRegister(handle, item.Id, oldHotkey) is not null)
+                {
+                    restored = false;
+                }
+            }
+
+            var message = errorCode == ErrorHotkeyAlreadyRegistered
+                ? $"Сочетание {hotkey} уже занято (Windows 1409). Выберите другую комбинацию."
+                : $"Не удалось зарегистрировать {hotkey} (код Windows: {errorCode}).";
+            if (!restored)
+            {
+                message += " Не все прежние хоткеи удалось восстановить.";
+            }
+            return HotkeyRegisterResult.Fail(message);
+        }
+
+        return HotkeyRegisterResult.Ok();
+    }
+
+    private int? TryRegister(IntPtr handle, int id, HotkeyDefinition hotkey)
+    {
+        var vk = (uint)KeyInterop.VirtualKeyFromKey(hotkey.Key);
+        if (!RegisterHotKey(handle, id, (uint)hotkey.Modifiers, vk))
+        {
+            return Marshal.GetLastWin32Error();
+        }
+
+        _registered[id] = hotkey;
+        return null;
     }
 
     private void Unregister(int hotkeyId)
     {
-        if (_source is null)
+        if (_source is { IsDisposed: false } source)
         {
-            return;
+            _ = UnregisterHotKey(source.Handle, hotkeyId);
         }
-
-        _ = UnregisterHotKey(_source.Handle, hotkeyId);
+        _registered.Remove(hotkeyId);
     }
 
     public void Dispose()
@@ -100,14 +168,19 @@ public sealed class HotkeyManager : IDisposable
         }
 
         UnregisterAll();
-        _source?.RemoveHook(WndProc);
+        if (_source is { IsDisposed: false } source)
+        {
+            source.RemoveHook(WndProc);
+        }
         _source = null;
         _disposed = true;
     }
 
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
-        if (msg == WmHotkey)
+        if (msg == WmHotkey && _registered.TryGetValue(wParam.ToInt32(), out var hotkey) &&
+            ((long)lParam & 0xffff) == (long)hotkey.Modifiers &&
+            ((long)lParam >> 16 & 0xffff) == KeyInterop.VirtualKeyFromKey(hotkey.Key))
         {
             var id = wParam.ToInt32();
             if (id == HotkeyIdGamma)
@@ -124,13 +197,4 @@ public sealed class HotkeyManager : IDisposable
 
         return IntPtr.Zero;
     }
-}
-
-public sealed class HotkeyRegisterResult
-{
-    public bool Success { get; init; }
-    public string? ErrorMessage { get; init; }
-
-    public static HotkeyRegisterResult Ok() => new() { Success = true };
-    public static HotkeyRegisterResult Fail(string error) => new() { Success = false, ErrorMessage = error };
 }

@@ -2,7 +2,7 @@ using System.Windows.Input;
 
 namespace GammaToggleApp.Models;
 
-public sealed class HotkeyDefinition
+public sealed record HotkeyDefinition
 {
     public ModifierKeys Modifiers { get; init; }
 

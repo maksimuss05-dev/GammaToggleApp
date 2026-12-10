@@ -1,280 +1,277 @@
-using System;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
-using System.Threading;
 using Timer = System.Threading.Timer;
 
 namespace GammaToggleApp.Services;
 
 public sealed class SystemMonitorService : IDisposable
 {
+    private const string GpuCategory = "GPU Engine";
+    private const string GpuCounterName = "Utilization Percentage";
+    private const int SampleIntervalMs = 1500;
+    private const int GpuCacheIntervalMs = 30000;
     private readonly Timer _timer;
-    private readonly object _lock = new();
-    private bool _isPaused = false;
-    private bool _disposed = false;
-
-    // For CPU calculation via GetSystemTimes
-    private ulong _prevIdleTime = 0;
-    private ulong _prevTotalTime = 0;
-    private bool _firstCpuSample = true;
-
-    // GPU PerformanceCounter caching
-    private PerformanceCounter[]? _gpuCounters = null;
-    private DateTime _gpuCountersCachedAt = DateTime.MinValue;
-    private const int GpuCounterCacheSeconds = 30;
+    private readonly object _gate = new();
+    private readonly Dictionary<string, PerformanceCounter> _gpuCounters = new(StringComparer.OrdinalIgnoreCase);
+    private readonly PerformanceCounterCategory _gpuCategory = new(GpuCategory);
+    private bool _enabled;
+    private bool _sampling;
+    private bool _disposed;
+    private int _generation;
+    private long _nextGpuRefresh;
+    private ulong _previousIdle;
+    private ulong _previousTotal;
+    private static readonly uint MemoryStatusSize = (uint)Marshal.SizeOf<MemoryStatus>();
 
     public event Action<double, double, double?>? StatsUpdated;
 
-    public SystemMonitorService()
-    {
-        _timer = new Timer(OnTimerElapsed, null, Timeout.Infinite, Timeout.Infinite);
-    }
+    public SystemMonitorService() => _timer = new Timer(Sample, null, Timeout.Infinite, Timeout.Infinite);
 
-    public void Start()
+    public void Resume()
     {
-        lock (_lock)
+        lock (_gate)
         {
-            if (_disposed) return;
-            _isPaused = false;
-            _timer.Change(TimeSpan.Zero, TimeSpan.FromMilliseconds(1500));
+            if (_disposed || _enabled)
+            {
+                return;
+            }
+
+            _enabled = true;
+            if (!_sampling)
+            {
+                _timer.Change(0, Timeout.Infinite);
+            }
         }
     }
 
     public void Pause()
     {
-        lock (_lock)
+        lock (_gate)
         {
-            _isPaused = true;
+            if (_disposed || !_enabled)
+            {
+                return;
+            }
+
+            _enabled = false;
+            _generation++;
+            _timer.Change(Timeout.Infinite, Timeout.Infinite);
+            if (!_sampling)
+            {
+                ReleaseCounters();
+            }
         }
     }
 
-    public void Resume()
+    private void Sample(object? state)
     {
-        lock (_lock)
+        int generation;
+        lock (_gate)
         {
-            if (_disposed) return;
-            _isPaused = false;
-        }
-    }
+            if (!_enabled || _sampling || _disposed)
+            {
+                return;
+            }
 
-    private void OnTimerElapsed(object? state)
-    {
-        bool paused;
-        lock (_lock)
-        {
-            paused = _isPaused || _disposed;
+            _sampling = true;
+            generation = _generation;
         }
 
-        if (paused) return;
-
+        double cpu = 0;
+        double ram = 0;
+        double? gpu = null;
         try
         {
-            double cpu = GetCpuUsage();
-            double ram = GetRamUsage();
-            double? gpu = GetGpuUsage();
-
-            StatsUpdated?.Invoke(cpu, ram, gpu);
+            cpu = GetCpuUsage();
+            ram = GetRamUsage();
+            gpu = GetGpuUsage();
         }
-        catch
+        catch (Exception ex)
         {
-            // Silent fail - monitoring should never crash the app
-            StatsUpdated?.Invoke(0, 0, null);
+            Debug.WriteLine(ex);
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                _sampling = false;
+                if (_enabled && !_disposed)
+                {
+                    var currentSample = generation == _generation;
+                    _timer.Change(currentSample ? SampleIntervalMs : 0, Timeout.Infinite);
+                    if (currentSample)
+                    {
+                        StatsUpdated?.Invoke(cpu, ram, gpu);
+                    }
+                }
+                else
+                {
+                    ReleaseCounters();
+                }
+            }
         }
     }
 
-    // CPU via GetSystemTimes (instant, no warmup, no locale issues)
     private double GetCpuUsage()
     {
-        if (!GetSystemTimes(out FILETIME idleTime, out FILETIME kernelTime, out FILETIME userTime))
+        if (!GetSystemTimes(out var idleTime, out var kernelTime, out var userTime))
         {
             return 0;
         }
 
-        ulong idle = ((ulong)idleTime.dwHighDateTime << 32) | (ulong)idleTime.dwLowDateTime;
-        ulong kernel = ((ulong)kernelTime.dwHighDateTime << 32) | (ulong)kernelTime.dwLowDateTime;
-        ulong user = ((ulong)userTime.dwHighDateTime << 32) | (ulong)userTime.dwLowDateTime;
-
-        ulong total = kernel + user;
-
-        if (_firstCpuSample)
-        {
-            _prevIdleTime = idle;
-            _prevTotalTime = total;
-            _firstCpuSample = false;
-            return 0;
-        }
-
-        ulong idleDiff = idle - _prevIdleTime;
-        ulong totalDiff = total - _prevTotalTime;
-
-        _prevIdleTime = idle;
-        _prevTotalTime = total;
-
-        if (totalDiff == 0) return 0;
-
-        double cpuPercent = 100.0 * (1.0 - (double)idleDiff / totalDiff);
-        return Math.Clamp(cpuPercent, 0, 100);
+        var idle = idleTime.Ticks;
+        var total = kernelTime.Ticks + userTime.Ticks;
+        var value = _previousTotal > 0 && total > _previousTotal && idle >= _previousIdle
+            ? Math.Clamp(100.0 * (1.0 - (double)(idle - _previousIdle) / (total - _previousTotal)), 0, 100)
+            : 0;
+        _previousIdle = idle;
+        _previousTotal = total;
+        return value;
     }
 
-    // RAM via GlobalMemoryStatusEx
-    private double GetRamUsage()
+    private static double GetRamUsage()
     {
-        var memStatus = new MEMORYSTATUSEX();
-        memStatus.dwLength = (uint)Marshal.SizeOf(typeof(MEMORYSTATUSEX));
-
-        if (!GlobalMemoryStatusEx(ref memStatus))
-        {
-            return 0;
-        }
-
-        if (memStatus.ullTotalPhys == 0) return 0;
-
-        double usedPercent = 100.0 * (double)(memStatus.ullTotalPhys - memStatus.ullAvailPhys) / memStatus.ullTotalPhys;
-        return Math.Clamp(usedPercent, 0, 100);
+        var status = new MemoryStatus { Length = MemoryStatusSize };
+        return GlobalMemoryStatusEx(ref status) ? status.MemoryLoad : 0;
     }
 
-    // GPU via PerformanceCounter (GPU Engine -> Utilization Percentage for engtype_3D)
     private double? GetGpuUsage()
     {
+        var now = Environment.TickCount64;
+        if (now >= _nextGpuRefresh)
+        {
+            _nextGpuRefresh = now + GpuCacheIntervalMs;
+            RefreshGpuCounters();
+        }
+
+        double total = 0;
+        var any = false;
+        foreach (var counter in _gpuCounters.Values)
+        {
+            try
+            {
+                var value = counter.NextValue();
+                if (float.IsFinite(value) && value >= 0)
+                {
+                    total += value;
+                    any = true;
+                }
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                // The instance may have ended since the last enumeration.
+            }
+        }
+
+        return any ? Math.Clamp(total, 0, 100) : null;
+    }
+
+    private void RefreshGpuCounters()
+    {
+        string[] instances;
         try
         {
-            var counters = GetOrCreateGpuCounters();
-            if (counters == null || counters.Length == 0)
-            {
-                return null;
-            }
-
-            double totalUtilization = 0;
-            int validCount = 0;
-
-            foreach (var counter in counters)
-            {
-                try
-                {
-                    float val = counter.NextValue();
-                    if (val >= 0)
-                    {
-                        totalUtilization += val;
-                        validCount++;
-                    }
-                }
-                catch
-                {
-                    // Ignore individual counter failures
-                }
-            }
-
-            if (validCount == 0) return null;
-
-            // Sum of all 3D engine utilizations (can exceed 100% on multi-GPU, clamp)
-            return Math.Clamp(totalUtilization, 0, 100);
+            instances = _gpuCategory.GetInstanceNames();
         }
-        catch
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
         {
-            return null;
+            instances = [];
+        }
+
+        var active = instances.Where(name => name.Contains("engtype_3D", StringComparison.OrdinalIgnoreCase))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in _gpuCounters.Keys.Where(name => !active.Contains(name)).ToArray())
+        {
+            _gpuCounters.Remove(name, out var counter);
+            counter?.Dispose();
+        }
+
+        foreach (var name in active)
+        {
+            if (_gpuCounters.ContainsKey(name))
+            {
+                continue;
+            }
+
+            PerformanceCounter? counter = null;
+            try
+            {
+                counter = new PerformanceCounter(GpuCategory, GpuCounterName, name, readOnly: true);
+                _ = counter.NextValue();
+                _gpuCounters.Add(name, counter);
+                counter = null;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or UnauthorizedAccessException)
+            {
+                // Missing or inaccessible counters are retried after the next refresh.
+            }
+            finally
+            {
+                counter?.Dispose();
+            }
         }
     }
 
-    private PerformanceCounter[]? GetOrCreateGpuCounters()
+    private void ReleaseCounters()
     {
-        lock (_lock)
+        foreach (var counter in _gpuCounters.Values)
         {
-            if (_gpuCounters != null && (DateTime.Now - _gpuCountersCachedAt).TotalSeconds < GpuCounterCacheSeconds)
-            {
-                return _gpuCounters;
-            }
-
-            try
-            {
-                if (!PerformanceCounterCategory.Exists("GPU Engine"))
-                {
-                    _gpuCounters = Array.Empty<PerformanceCounter>();
-                    _gpuCountersCachedAt = DateTime.Now;
-                    return _gpuCounters;
-                }
-
-                var category = new PerformanceCounterCategory("GPU Engine");
-                var instanceNames = category.GetInstanceNames();
-                var list = new List<PerformanceCounter>();
-
-                foreach (string instanceName in instanceNames)
-                {
-                    // Filter for 3D engine instances (engtype_3D)
-                    if (instanceName.Contains("engtype_3D", StringComparison.OrdinalIgnoreCase))
-                    {
-                        try
-                        {
-                            var counter = new PerformanceCounter("GPU Engine", "Utilization Percentage", instanceName, true);
-                            // Prime the counter (first call returns 0)
-                            counter.NextValue();
-                            list.Add(counter);
-                        }
-                        catch
-                        {
-                            // Ignore individual counter creation failures
-                        }
-                    }
-                }
-
-                _gpuCounters = list.Count > 0 ? list.ToArray() : Array.Empty<PerformanceCounter>();
-                _gpuCountersCachedAt = DateTime.Now;
-                return _gpuCounters;
-            }
-            catch
-            {
-                _gpuCounters = Array.Empty<PerformanceCounter>();
-                _gpuCountersCachedAt = DateTime.Now;
-                return _gpuCounters;
-            }
+            counter.Dispose();
         }
+
+        _gpuCounters.Clear();
+        _nextGpuRefresh = 0;
+        _previousTotal = 0;
+        _previousIdle = 0;
     }
 
     public void Dispose()
     {
-        lock (_lock)
+        lock (_gate)
         {
-            if (_disposed) return;
-            _disposed = true;
-            _isPaused = true;
-        }
-
-        _timer.Dispose();
-
-        if (_gpuCounters != null)
-        {
-            foreach (var c in _gpuCounters)
+            if (_disposed)
             {
-                try { c.Dispose(); } catch { }
+                return;
             }
-            _gpuCounters = null;
+
+            _disposed = true;
+            _enabled = false;
+            _timer.Dispose();
+            if (!_sampling)
+            {
+                ReleaseCounters();
+            }
+            StatsUpdated = null;
         }
     }
 
-    // Win32 API
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GetSystemTimes(out FILETIME lpIdleTime, out FILETIME lpKernelTime, out FILETIME lpUserTime);
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetSystemTimes(out FileTime idle, out FileTime kernel, out FileTime user);
 
-    [DllImport("kernel32.dll", SetLastError = true)]
-    private static extern bool GlobalMemoryStatusEx(ref MEMORYSTATUSEX lpBuffer);
+    [DllImport("kernel32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GlobalMemoryStatusEx(ref MemoryStatus buffer);
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct FILETIME
+    private struct FileTime
     {
-        public uint dwLowDateTime;
-        public uint dwHighDateTime;
+        public uint Low;
+        public uint High;
+        public readonly ulong Ticks => ((ulong)High << 32) | Low;
     }
 
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Auto)]
-    private struct MEMORYSTATUSEX
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MemoryStatus
     {
-        public uint dwLength;
-        public uint dwMemoryLoad;
-        public ulong ullTotalPhys;
-        public ulong ullAvailPhys;
-        public ulong ullTotalPageFile;
-        public ulong ullAvailPageFile;
-        public ulong ullTotalVirtual;
-        public ulong ullAvailVirtual;
-        public ulong ullAvailExtendedVirtual;
+        public uint Length;
+        public uint MemoryLoad;
+        public ulong TotalPhysical;
+        public ulong AvailablePhysical;
+        public ulong TotalPageFile;
+        public ulong AvailablePageFile;
+        public ulong TotalVirtual;
+        public ulong AvailableVirtual;
+        public ulong AvailableExtendedVirtual;
     }
 }

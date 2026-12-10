@@ -1,72 +1,70 @@
 using System.Runtime.InteropServices;
+using GammaToggleApp.Models;
 
 namespace GammaToggleApp.Services;
 
 public sealed class GammaController : IDisposable
 {
-    private const int RampSize = 256;
-    private readonly ushort[] _rampBuffer = new ushort[RampSize * 3];
+    private static readonly ushort[] NeutralRamp = CreateNeutralRamp();
+    private readonly ushort[] _ramp = new ushort[GammaRamp.Length];
+    private readonly Dictionary<string, IntPtr> _contexts = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _modifiedDisplays = new(StringComparer.OrdinalIgnoreCase);
+    private string[] _targets = [];
+    private RampSettings? _cachedSettings;
     private bool _disposed;
 
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetDC(IntPtr hWnd);
-
-    [DllImport("user32.dll")]
-    private static extern int ReleaseDC(IntPtr hWnd, IntPtr hDc);
-
-    [DllImport("gdi32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool SetDeviceGammaRamp(IntPtr hDc, IntPtr lpRamp);
-
-    [DllImport("user32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool EnumDisplayMonitors(IntPtr hdc, IntPtr lprcClip, MonitorEnumProc lpfnEnum, IntPtr dwData);
-
-    private delegate bool MonitorEnumProc(IntPtr hMonitor, IntPtr hdcMonitor, ref Rect lprcMonitor, IntPtr dwData);
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct Rect
+    internal void ConfigureDisplays(IReadOnlyList<DisplayInfo> displays, string? deviceName, bool topologyChanged)
     {
-        public int Left;
-        public int Top;
-        public int Right;
-        public int Bottom;
+        var targets = displays
+            .Where(display => deviceName is null || string.Equals(display.DeviceName, deviceName, StringComparison.OrdinalIgnoreCase))
+            .Select(display => display.DeviceName)
+            .ToArray();
+
+        var leaving = _targets.Except(targets, StringComparer.OrdinalIgnoreCase).ToArray();
+        if (topologyChanged)
+        {
+            // Windows can invalidate display contexts after a topology or mode change.
+            ReleaseContexts();
+        }
+
+        // Keep failed restores pending until that display is available again.
+        var restore = _modifiedDisplays.Where(name =>
+            !targets.Contains(name, StringComparer.OrdinalIgnoreCase) &&
+            displays.Any(display => string.Equals(display.DeviceName, name, StringComparison.OrdinalIgnoreCase))).ToArray();
+        RestoreModifiedDisplays(restore);
+        foreach (var name in leaving.Concat(restore))
+        {
+            ReleaseContext(name);
+        }
+
+        _targets = targets;
     }
 
-    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MonitorInfoEx lpmi);
-
-    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
-    private struct MonitorInfoEx
+    public bool ApplyGamma(double gamma, bool darkCornerBoost = false, int shadowBoostLevel = 50, ColorCorrection? color = null)
     {
-        public int cbSize;
-        public Rect rcMonitor;
-        public Rect rcWork;
-        public uint dwFlags;
-        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
-        public string szDevice;
-    }
-
-    [DllImport("gdi32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr CreateDC(string lpszDriver, string lpszDevice, IntPtr lpszOutput, IntPtr lpInitData);
-
-    [DllImport("gdi32.dll")]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool DeleteDC(IntPtr hDc);
-
-    public bool ApplyGamma(double gamma, bool darkCornerBoost = false, int shadowBoostLevel = 50)
-    {
-        if (gamma <= 0)
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (!double.IsFinite(gamma) || gamma <= 0)
         {
             throw new ArgumentOutOfRangeException(nameof(gamma), "Gamma must be > 0.");
         }
 
-        FillGammaRamp(gamma, darkCornerBoost, shadowBoostLevel);
-        return ApplyCurrentRamp();
+        var settings = new RampSettings(gamma, darkCornerBoost ? Math.Clamp(shadowBoostLevel, 0, 100) : 0,
+            (color ?? ColorCorrection.Neutral).Normalize());
+        if (settings == new RampSettings(1.0, 0, ColorCorrection.Neutral))
+        {
+            return RestoreDefaultGamma();
+        }
+
+        if (_cachedSettings != settings)
+        {
+            GammaRamp.Fill(_ramp, gamma, settings.Boost > 0, settings.Boost, settings.Color);
+            _cachedSettings = settings;
+        }
+
+        return ApplyRamp(_ramp, _targets, isNeutral: false);
     }
 
-    public bool RestoreDefaultGamma() => ApplyGamma(1.0, false, 50);
+    public bool RestoreDefaultGamma() => ApplyRamp(NeutralRamp, _targets, isNeutral: true);
 
     public void Dispose()
     {
@@ -77,113 +75,104 @@ public sealed class GammaController : IDisposable
 
         try
         {
-            RestoreDefaultGamma();
-        }
-        catch
-        {
-            // Do not throw on dispose path.
-        }
-
-        _disposed = true;
-    }
-
-    private void FillGammaRamp(double gamma, bool darkCornerBoost, int shadowBoostLevel)
-    {
-        var intensity = Math.Clamp(shadowBoostLevel / 100.0, 0.0, 1.0);
-        // Corrected formula: Math.Pow(input, 1.0 / gamma)
-        // gamma > 1.0 -> brightens; gamma < 1.0 -> darkens; gamma == 1.0 -> neutral (y = x)
-        var effectiveGamma = Math.Max(gamma, 0.01);
-
-        for (var i = 0; i < RampSize; i++)
-        {
-            var input = i / 255.0;
-            double corrected;
-
-            if (darkCornerBoost && intensity > 0)
-            {
-                var standard = Math.Pow(input, 1.0 / effectiveGamma);
-
-                if (input <= 0.48)
-                {
-                    var shadowFactor = Math.Sin((0.48 - input) / 0.48 * (Math.PI / 2.0));
-                    var lifted = input + (Math.Sqrt(input) - input) * intensity * shadowFactor * 1.3;
-                    corrected = standard * (1.0 - shadowFactor * 0.7) + lifted * (shadowFactor * 0.7);
-                    corrected = Math.Max(corrected, standard);
-                }
-                else
-                {
-                    corrected = standard;
-                }
-            }
-            else
-            {
-                corrected = Math.Pow(input, 1.0 / effectiveGamma);
-            }
-
-            var value = (ushort)Math.Clamp((int)(corrected * ushort.MaxValue), 0, ushort.MaxValue);
-
-            _rampBuffer[i] = value;
-            _rampBuffer[i + RampSize] = value;
-            _rampBuffer[i + (RampSize * 2)] = value;
-        }
-    }
-
-    private bool ApplyCurrentRamp()
-    {
-        var success = false;
-        var handle = GCHandle.Alloc(_rampBuffer, GCHandleType.Pinned);
-        try
-        {
-            var ptr = handle.AddrOfPinnedObject();
-
-            // Apply to primary/default DC first
-            var hdc = GetDC(IntPtr.Zero);
-            if (hdc != IntPtr.Zero)
-            {
-                try
-                {
-                    if (SetDeviceGammaRamp(hdc, ptr))
-                    {
-                        success = true;
-                    }
-                }
-                finally
-                {
-                    _ = ReleaseDC(IntPtr.Zero, hdc);
-                }
-            }
-
-            // Apply to all enumerated monitors to support multi-monitor setups
-            EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, (IntPtr hMonitor, IntPtr hdcMonitor, ref Rect lprcMonitor, IntPtr dwData) =>
-            {
-                var mi = new MonitorInfoEx();
-                mi.cbSize = Marshal.SizeOf<MonitorInfoEx>();
-                if (GetMonitorInfo(hMonitor, ref mi))
-                {
-                    var hMonDc = CreateDC(string.Empty, mi.szDevice, IntPtr.Zero, IntPtr.Zero);
-                    if (hMonDc != IntPtr.Zero)
-                    {
-                        try
-                        {
-                            if (SetDeviceGammaRamp(hMonDc, ptr))
-                            {
-                                success = true;
-                            }
-                        }
-                        finally
-                        {
-                            DeleteDC(hMonDc);
-                        }
-                    }
-                }
-                return true;
-            }, IntPtr.Zero);
+            RestoreModifiedDisplays(_modifiedDisplays.ToArray());
         }
         finally
         {
-            handle.Free();
+            ReleaseContexts();
+            _disposed = true;
+        }
+    }
+
+    private void RestoreModifiedDisplays(string[] devices)
+    {
+        if (devices.Length > 0)
+        {
+            ApplyRamp(NeutralRamp, devices, isNeutral: true);
+        }
+    }
+
+    private bool ApplyRamp(ushort[] ramp, string[] devices, bool isNeutral)
+    {
+        if (devices.Length == 0)
+        {
+            return false;
         }
 
-        return success;
+        var result = true;
+        var pinned = GCHandle.Alloc(ramp, GCHandleType.Pinned);
+        try
+        {
+            var pointer = pinned.AddrOfPinnedObject();
+            foreach (var device in devices)
+            {
+                if (!_contexts.TryGetValue(device, out var dc))
+                {
+                    dc = CreateDC("DISPLAY", device, IntPtr.Zero, IntPtr.Zero);
+                    if (dc != IntPtr.Zero)
+                    {
+                        _contexts.Add(device, dc);
+                    }
+                }
+
+                if (dc == IntPtr.Zero || !SetDeviceGammaRamp(dc, pointer))
+                {
+                    result = false;
+                    continue;
+                }
+
+                if (isNeutral)
+                {
+                    _modifiedDisplays.Remove(device);
+                }
+                else
+                {
+                    _modifiedDisplays.Add(device);
+                }
+            }
+        }
+        finally
+        {
+            pinned.Free();
+        }
+
+        return result;
     }
+
+    private void ReleaseContext(string device)
+    {
+        if (_contexts.Remove(device, out var dc))
+        {
+            _ = DeleteDC(dc);
+        }
+    }
+
+    private void ReleaseContexts()
+    {
+        foreach (var dc in _contexts.Values)
+        {
+            _ = DeleteDC(dc);
+        }
+        _contexts.Clear();
+    }
+
+    private static ushort[] CreateNeutralRamp()
+    {
+        var ramp = new ushort[GammaRamp.Length];
+        GammaRamp.Fill(ramp, 1.0, false, 0, ColorCorrection.Neutral);
+        return ramp;
+    }
+
+    private readonly record struct RampSettings(double Gamma, int Boost, ColorCorrection Color);
+
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr CreateDC(string driver, string device, IntPtr output, IntPtr initData);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeleteDC(IntPtr dc);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetDeviceGammaRamp(IntPtr dc, IntPtr ramp);
 }

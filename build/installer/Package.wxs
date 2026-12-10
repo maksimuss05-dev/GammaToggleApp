@@ -3,7 +3,7 @@
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
   <Package Name="GammaToggleApp"
            Manufacturer="GammaToggleApp"
-            Version="1.1.0"
+           Version="1.2.0"
            UpgradeCode="a1b2c3d4-e5f6-7890-abcd-ef1234567890"
            Scope="perMachine"
            InstallerVersion="500"

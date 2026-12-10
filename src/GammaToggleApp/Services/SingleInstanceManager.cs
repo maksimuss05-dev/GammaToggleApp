@@ -7,8 +7,8 @@ public sealed class SingleInstanceManager : IDisposable
 
     private readonly Mutex _mutex;
     private readonly EventWaitHandle _showEvent;
-    private readonly CancellationTokenSource _listenCts = new();
-    private bool _disposed;
+    private RegisteredWaitHandle? _listener;
+    private volatile bool _disposed;
 
     private SingleInstanceManager(Mutex mutex, EventWaitHandle showEvent)
     {
@@ -36,32 +36,36 @@ public sealed class SingleInstanceManager : IDisposable
             return false;
         }
 
-        var primaryShowEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
-        manager = new SingleInstanceManager(mutex, primaryShowEvent);
-        return true;
+        try
+        {
+            var primaryShowEvent = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEventName);
+            manager = new SingleInstanceManager(mutex, primaryShowEvent);
+            return true;
+        }
+        catch
+        {
+            mutex.ReleaseMutex();
+            mutex.Dispose();
+            throw;
+        }
     }
 
     public void ListenForShowRequests(Action showAction)
     {
-        Task.Run(() =>
+        var dispatcher = System.Windows.Application.Current.Dispatcher;
+        _listener = ThreadPool.RegisterWaitForSingleObject(_showEvent, (_, _) =>
         {
-            while (!_listenCts.IsCancellationRequested)
+            if (!_disposed)
             {
-                try
+                dispatcher.BeginInvoke(() =>
                 {
-                    if (!_showEvent.WaitOne(TimeSpan.FromMilliseconds(250)))
+                    if (!_disposed)
                     {
-                        continue;
+                        showAction();
                     }
-
-                    System.Windows.Application.Current.Dispatcher.Invoke(showAction);
-                }
-                catch (ObjectDisposedException)
-                {
-                    break;
-                }
+                });
             }
-        }, _listenCts.Token);
+        }, null, Timeout.Infinite, executeOnlyOnce: false);
     }
 
     public void Dispose()
@@ -71,9 +75,10 @@ public sealed class SingleInstanceManager : IDisposable
             return;
         }
 
-        _listenCts.Cancel();
-        _showEvent.Dispose();
-        _mutex.Dispose();
         _disposed = true;
+        _listener?.Unregister(null);
+        _showEvent.Dispose();
+        _mutex.ReleaseMutex();
+        _mutex.Dispose();
     }
 }

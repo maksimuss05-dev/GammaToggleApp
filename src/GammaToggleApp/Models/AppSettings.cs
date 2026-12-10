@@ -27,6 +27,20 @@ public sealed class AppSettings
     /// <summary>Gamma Lock: агрессивный постоянный фоновый пересчет и применение рампы гаммы для защиты от игр.</summary>
     public bool GammaLockEnabled { get; set; } = true;
 
+    public bool ShowGameOsd { get; set; } = true;
+
+    public OsdSettings Osd { get; set; } = new();
+
+    public string? TargetMonitorId { get; set; }
+
+    public WindowPlacement? WindowPlacement { get; set; }
+
+    public string[][]? CardLayout { get; set; }
+
+    public int UiScale { get; set; } = 100;
+
+    internal static int NormalizeUiScale(int value) => (int)Math.Round(Math.Clamp(value, 80, 130) / 5.0) * 5;
+
     /// <summary>Текущая тема оформления (один из ключей ThemeManager).</summary>
     public string Theme { get; set; } = "SKELP Amber";
 

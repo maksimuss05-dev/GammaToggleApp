@@ -1,0 +1,76 @@
+﻿<UserControl x:Class="GammaToggleApp.Controls.GuideDemo"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Loaded="DemoLoaded" Unloaded="DemoUnloaded">
+ <UserControl.Resources>
+    <Style TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+    <Style TargetType="Border" x:Key="Tile"><Setter Property="CornerRadius" Value="6"/><Setter Property="Background" Value="{DynamicResource BgPanelBrush}"/><Setter Property="Padding" Value="9,5"/></Style>
+    <Style TargetType="Button" BasedOn="{StaticResource NeonSecondaryButton}"><Setter Property="Margin" Value="0,4,6,0"/></Style>
+    <Style TargetType="ComboBox" BasedOn="{StaticResource NeonComboBox}"><Setter Property="Margin" Value="0,4,6,0"/></Style>
+ </UserControl.Resources>
+ <Border Background="{DynamicResource BgElevatedBrush}" CornerRadius="8" Padding="10">
+  <StackPanel>
+   <Viewbox Stretch="Uniform" MaxHeight="220">
+    <Grid Width="480" Height="150" ClipToBounds="True">
+     <Canvas x:Name="Gamma" Visibility="Collapsed">
+      <Border x:Name="KeyCap" Canvas.Left="22" Canvas.Top="40" BorderBrush="{DynamicResource AccentAmberBrush}" BorderThickness="2" Style="{StaticResource Tile}" Width="80" Height="52">
+       <TextBlock Text="F10" FontSize="24" HorizontalAlignment="Center"/></Border>
+      <TextBlock x:Name="GammaLabel" Canvas.Left="18" Canvas.Top="104" FontWeight="SemiBold" Text="Гамма 1 (1.00)"/>
+      <Rectangle Canvas.Left="174" Canvas.Top="24" Width="272" Height="100" Fill="{DynamicResource BgDarkBrush}" RadiusX="4" RadiusY="4"/>
+      <Rectangle x:Name="Brightness" Canvas.Left="174" Canvas.Top="24" Width="272" Height="100" Fill="{DynamicResource TextPrimaryBrush}" Opacity="0.05"/>
+      <Path Data="M174,124 L446,24" Stroke="{DynamicResource TextMutedBrush}" StrokeDashArray="3 3"/>
+      <Polyline x:Name="Curve" Stroke="{DynamicResource AccentAmberBrush}" StrokeThickness="2.5"/>
+     </Canvas>
+     <Grid x:Name="Night" Visibility="Collapsed" ClipToBounds="True">
+      <Image x:Name="Original" Stretch="Uniform"/>
+      <Image x:Name="Corrected" Stretch="Uniform"><Image.Clip><RectangleGeometry x:Name="AfterClip"/></Image.Clip></Image>
+      <Canvas IsHitTestVisible="False"><Border x:Name="Divider" Height="150" Width="2" Background="{DynamicResource AccentAmberBrush}"/></Canvas>
+      <Border Style="{StaticResource Tile}" VerticalAlignment="Top" HorizontalAlignment="Left" Margin="5"><TextBlock Text="Обычная ночь"/></Border>
+      <Border Style="{StaticResource Tile}" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="5"><TextBlock x:Name="AfterLabel" Text="Anti-Haze + NVG"/></Border>
+      <Border Background="Transparent" Cursor="SizeWE" MouseLeftButtonDown="SplitDown" MouseMove="SplitMove" MouseLeftButtonUp="SplitUp"/>
+     </Grid>
+     <Canvas x:Name="Profiles" Visibility="Collapsed">
+      <Border x:Name="Desktop" Canvas.Left="14" Canvas.Top="22" Width="193" Height="75" Style="{StaticResource Tile}">
+       <StackPanel VerticalAlignment="Center"><TextBlock Text="Рабочий стол" FontSize="18"/><TextBlock Text="γ = 1.00"/></StackPanel></Border>
+      <TextBlock Canvas.Left="217" Canvas.Top="47" Text="⇄" FontSize="22" Foreground="{DynamicResource AccentAmberBrush}"/>
+      <Border x:Name="Game" Canvas.Left="253" Canvas.Top="22" Width="212" Height="75" Style="{StaticResource Tile}">
+       <StackPanel VerticalAlignment="Center"><TextBlock Text="RustClient.exe" FontSize="18"/><TextBlock x:Name="GameValue" Text="γ = 1.85"/></StackPanel></Border>
+      <Path x:Name="Shield" Canvas.Left="253" Canvas.Top="108" Data="M12,0 L23,4 V12 Q23,20 12,26 Q1,20 1,12 V4 Z M6,12 L10,16 18,8" StrokeThickness="2" Stroke="{DynamicResource AccentAmberBrush}"/>
+      <TextBlock Canvas.Left="288" Canvas.Top="111" Text="Gamma Lock"/>
+      <TextBlock Canvas.Left="24" Canvas.Top="111" Text="Alt + Tab" Foreground="{DynamicResource TextMutedBrush}"/>
+     </Canvas>
+     <Canvas x:Name="Osd" Visibility="Collapsed">
+      <Rectangle Canvas.Left="6" Canvas.Top="15" Width="226" Height="104" RadiusX="5" RadiusY="5" Fill="{DynamicResource BgDarkBrush}" Stroke="{DynamicResource TextMutedBrush}"/>
+      <Rectangle Canvas.Left="248" Canvas.Top="15" Width="226" Height="104" RadiusX="5" RadiusY="5" Fill="{DynamicResource BgDarkBrush}" Stroke="{DynamicResource TextMutedBrush}"/>
+      <TextBlock Canvas.Left="84" Canvas.Top="123" Text="Монитор 1"/><TextBlock Canvas.Left="326" Canvas.Top="123" Text="Монитор 2"/>
+      <Border x:Name="Toast" Style="{StaticResource Tile}" BorderBrush="{DynamicResource AccentAmberBrush}" BorderThickness="2,0,0,0" Width="115" Height="28"><TextBlock Text="Rust · γ2 1.85"/></Border>
+     </Canvas>
+     <Canvas x:Name="Layout" Visibility="Collapsed">
+      <UniformGrid Rows="1" Width="480" Height="150">
+       <Border Margin="3" CornerRadius="6" Background="{DynamicResource BgDarkBrush}"/><Border Margin="3" CornerRadius="6" Background="{DynamicResource BgDarkBrush}"/><Border Margin="3" CornerRadius="6" Background="{DynamicResource BgDarkBrush}"/>
+      </UniformGrid>
+      <Border x:Name="LeftCard" Canvas.Left="12" Canvas.Top="78" Width="135" Height="48" Style="{StaticResource Tile}"><TextBlock Text="Кривая гаммы"/></Border>
+      <Border x:Name="MiddleCard" Canvas.Left="172" Canvas.Top="17" Width="135" Height="48" Style="{StaticResource Tile}"><TextBlock Text="Настройки"/></Border>
+      <Border Canvas.Left="332" Canvas.Top="17" Width="135" Height="48" Style="{StaticResource Tile}"><TextBlock Text="Игровой OSD"/></Border>
+      <Border x:Name="Flying" Canvas.Left="12" Canvas.Top="17" Width="135" Height="48" Style="{StaticResource Tile}" Padding="0" BorderThickness="1" BorderBrush="{DynamicResource AccentAmberBrush}" RenderTransformOrigin=".5,.5">
+       <Border.RenderTransform><ScaleTransform x:Name="Lift"/></Border.RenderTransform>
+       <StackPanel><Border Background="{DynamicResource AccentAmberDimBrush}" Height="8" CornerRadius="5,5,0,0"/><TextBlock Text="Профили" Margin="8,5"/></StackPanel></Border>
+     </Canvas>
+    </Grid>
+   </Viewbox>
+   <WrapPanel x:Name="OsdOptions" Visibility="Collapsed">
+    <ComboBox x:Name="ScreenChoice" AutomationProperties.Name="Монитор демонстрации" SelectionChanged="MoveToast" SelectedIndex="0"><ComboBoxItem>Монитор 1</ComboBoxItem><ComboBoxItem>Монитор 2</ComboBoxItem></ComboBox>
+    <ComboBox x:Name="Corner" AutomationProperties.Name="Положение уведомления" SelectionChanged="MoveToast" SelectedIndex="0"><ComboBoxItem>Верхний правый</ComboBoxItem><ComboBoxItem>Верхний левый</ComboBoxItem><ComboBoxItem>Нижний правый</ComboBoxItem><ComboBoxItem>Нижний левый</ComboBoxItem><ComboBoxItem>По центру сверху</ComboBoxItem></ComboBox>
+   </WrapPanel>
+   <WrapPanel x:Name="ColorOptions" Visibility="Collapsed" Margin="0,4,0,0">
+    <CheckBox x:Name="Boost" Style="{StaticResource NeonCheckBox}" Content="Dark Corner Boost" IsChecked="True" Click="ChangeCorrection" Margin="0,0,8,0"/>
+    <CheckBox x:Name="Channels" Style="{StaticResource NeonCheckBox}" Content="RGB" IsChecked="True" Click="ChangeCorrection" Margin="0,0,8,0"/>
+    <CheckBox x:Name="Haze" Style="{StaticResource NeonCheckBox}" Content="Anti-Haze" IsChecked="True" Click="ChangeCorrection"/>
+   </WrapPanel>
+   <WrapPanel x:Name="NightOptions" Visibility="Collapsed">
+    <Button Content="Проверить на своём скриншоте" Click="LoadScreenshot"/>
+    <Button x:Name="Restore" Content="Вернуть пейзаж" Visibility="Collapsed" Click="RestoreLandscape"/>
+   </WrapPanel>
+   <Button x:Name="Playback" HorizontalAlignment="Left" Content="Приостановить" Click="TogglePlayback"/>
+  </StackPanel>
+ </Border>
+</UserControl>

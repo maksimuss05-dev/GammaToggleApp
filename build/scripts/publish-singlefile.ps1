@@ -1,9 +1,6 @@
 # Builds a self-contained single-file executable for Windows x64.
 $ErrorActionPreference = "Stop"
 
-# Kill any running instance to avoid file lock
-Stop-Process -Name "GammaToggleApp" -Force -ErrorAction SilentlyContinue
-
 $repoRoot = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 $project = Join-Path $repoRoot "src\GammaToggleApp\GammaToggleApp.csproj"
 $outDir = Join-Path $repoRoot "publish\singlefile"

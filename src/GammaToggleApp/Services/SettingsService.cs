@@ -62,7 +62,19 @@ public sealed class SettingsService
     {
         var normalized = Normalize(settings);
         var json = JsonSerializer.Serialize(normalized, JsonOptions);
-        File.WriteAllText(_settingsPath, json);
+        var temporaryPath = $"{_settingsPath}.{Guid.NewGuid():N}.tmp";
+        try
+        {
+            File.WriteAllText(temporaryPath, json);
+            File.Move(temporaryPath, _settingsPath, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temporaryPath))
+            {
+                File.Delete(temporaryPath);
+            }
+        }
     }
 
     private static AppSettings CreateDefaultSettings()
@@ -76,6 +88,7 @@ public sealed class SettingsService
         };
         return new AppSettings
         {
+            SettingsSchemaVersion = 2,
             Profiles = [game],
             ActiveProfileId = game.Id
         };
@@ -121,6 +134,12 @@ public sealed class SettingsService
             Autostart = settings.Autostart,
             MinimizeToTray = settings.MinimizeToTray,
             GammaLockEnabled = settings.GammaLockEnabled,
+            ShowGameOsd = settings.ShowGameOsd,
+            Osd = settings.Osd?.Normalize() ?? new(),
+            TargetMonitorId = string.IsNullOrWhiteSpace(settings.TargetMonitorId) ? null : settings.TargetMonitorId,
+            WindowPlacement = settings.WindowPlacement is { } placement && placement.IsValid() ? placement : null,
+            CardLayout = settings.CardLayout,
+            UiScale = AppSettings.NormalizeUiScale(settings.UiScale),
             Theme = string.IsNullOrWhiteSpace(settings.Theme) ? "SKELP Amber" : settings.Theme,
             AccentOverride = string.IsNullOrWhiteSpace(settings.AccentOverride) ? "По теме" : settings.AccentOverride,
             SnowRefreshRate = string.IsNullOrWhiteSpace(settings.SnowRefreshRate) ? "60 Гц" : settings.SnowRefreshRate,
@@ -170,13 +189,22 @@ public sealed class SettingsService
             gammaTwo = GammaValues.Clamp(gammaTwo);
         }
 
+        var color = new ColorCorrection(p.Red, p.Green, p.Blue, p.ShadowContrast).Normalize();
         return new GammaProfile
         {
             Id = p.Id == Guid.Empty ? Guid.NewGuid() : p.Id,
             Name = string.IsNullOrWhiteSpace(p.Name) ? "Профиль" : p.Name.Trim(),
             GammaOne = gammaOne,
             GammaTwo = gammaTwo,
-            UseFirstGamma = p.UseFirstGamma
+            UseFirstGamma = p.UseFirstGamma,
+            DarkCornerBoost = p.DarkCornerBoost,
+            ShadowBoostLevel = Math.Clamp(p.ShadowBoostLevel, 0, 100),
+            Red = color.Red,
+            Green = color.Green,
+            Blue = color.Blue,
+            ShadowContrast = color.ShadowContrast,
+            IsDefaultDesktop = p.IsDefaultDesktop,
+            AttachedProcesses = p.AttachedProcesses?.Trim() ?? string.Empty
         };
     }
 

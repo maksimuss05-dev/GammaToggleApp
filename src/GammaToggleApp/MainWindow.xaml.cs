@@ -34,9 +34,19 @@ public partial class MainWindow : Window
     private readonly SystemMonitorService _systemMonitor = new();
     private readonly DispatcherTimer _previewTimer = new();
     private readonly DispatcherTimer _saveTimer = new();
+    private readonly UpdateService _updateService = new();
+    private readonly CancellationTokenSource _updateCancellation = new();
 
+    private ForegroundWatcher? _foregroundWatcher;
+    private DispatcherOperation? _foregroundUpdate;
+    private DispatcherOperation? _curveUpdate;
+    private bool _uiActive;
+    private bool _foregroundNeedsLock;
+    private HotkeyDefinition _configuredGammaHotkey = new();
+    private HotkeyDefinition _configuredCornerBoostHotkey = new() { Key = Key.None };
     private bool _isExitRequested;
     private bool _isSyncingGammaUi;
+    private OsdOverlayWindow? _osdOverlay;
     private bool? _previewFirstGamma;
     private ProfileItemViewModel? _subscribedProfile;
 
@@ -44,14 +54,18 @@ public partial class MainWindow : Window
     {
         _viewModel = viewModel;
         InitializeComponent();
+        _cardLayout = new CardLayout(CardsBoard, DraggedCardLayer, LeftCards, MiddleCards, RightCards);
         DataContext = _viewModel;
 
         _reapplyScheduler = new GammaReapplyScheduler(() =>
         {
-            if (_viewModel.IsEnabled)
+            if (_foregroundWatcher?.IsActive != true)
             {
-                _viewModel.CheckActiveWindowAndAutoSwitch();
-                _viewModel.ApplyCurrentGamma();
+                RefreshForeground();
+            }
+            if (ShouldReapplyGamma)
+            {
+                _viewModel.RefreshCurrentGamma();
             }
         });
 
@@ -61,16 +75,20 @@ public partial class MainWindow : Window
 
         _viewModel.PropertyChanged += ViewModel_PropertyChanged;
         _viewModel.TrayPresentationChanged += SyncTrayPresentation;
-        _viewModel.ReapplyBoostRequested += () => _reapplyScheduler.Boost();
+        _viewModel.GameOsdRequested += ShowGameOsd;
 
         Loaded += MainWindow_Loaded;
         Closing += MainWindow_Closing;
+        Closed += MainWindow_Closed;
         StateChanged += MainWindow_StateChanged;
+        IsVisibleChanged += (_, _) => SyncUiActivity();
     }
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
+        UpdateWindowLimits(ensureVisible: false);
+        AttachSizeAndMoveHook();
 
         // Включаем нативные скругленные углы Windows 11 (DWM)
         var hwnd = new System.Windows.Interop.WindowInteropHelper(this).Handle;
@@ -86,11 +104,21 @@ public partial class MainWindow : Window
         switch (e.PropertyName)
         {
             case nameof(MainViewModel.StatusMessage):
-                StatusTextBlock.Text = _viewModel.StatusMessage;
+                if (_uiActive)
+                {
+                    StatusTextBlock.Text = _viewModel.StatusMessage;
+                }
                 _trayManager.UpdateTrayText(_viewModel.TrayHint);
                 break;
             case nameof(MainViewModel.SelectedProfile):
-                SyncEditorFromSelectedProfile();
+                if (_uiActive)
+                {
+                    SyncEditorFromSelectedProfile();
+                }
+                break;
+            case nameof(MainViewModel.IsEnabled):
+                ConfigureLockTimer();
+                QueueForegroundCheck();
                 break;
             case nameof(MainViewModel.CanDeleteProfile):
                 DeleteProfileButton.IsEnabled = _viewModel.CanDeleteProfile;
@@ -119,47 +147,20 @@ public partial class MainWindow : Window
                 AccentComboBox.Items.Add(accent);
             }
 
-            // Populate snow refresh rate combo box
-            var snowRates = new[] { "Выкл", "30 Гц", "60 Гц", "120 Гц", "144 Гц", "165 Гц", "240 Гц", "360 Гц", "540 Гц" };
-            foreach (var rate in snowRates)
-            {
-                SnowComboBox.Items.Add(rate);
-            }
+            SnowComboBox.ItemsSource = snowRates;
+            SnowColorComboBox.ItemsSource = snowColors;
+            SnowShapeComboBox.ItemsSource = snowShapes;
+            SnowDirectionComboBox.ItemsSource = snowDirections;
+            SnowScaleComboBox.ItemsSource = snowScales;
 
-            // Populate snow color combo box
-            var snowColors = new[] { "Белый", "Голубой лед", "Золотой", "Фиолетовый", "Малиновый", "Изумрудный" };
-            foreach (var color in snowColors)
-            {
-                SnowColorComboBox.Items.Add(color);
-            }
-
-            // Populate snow shape combo box
-            var snowShapes = new[] { "Снежинки", "Сердечки", "Звездочки", "Искры" };
-            foreach (var shape in snowShapes)
-            {
-                SnowShapeComboBox.Items.Add(shape);
-            }
-
-            // Populate snow direction combo box
-            var snowDirections = new[] { "Сверху вниз", "Снизу вверх", "Слева направо", "Справа налево", "По диагонали ↘" };
-            foreach (var dir in snowDirections)
-            {
-                SnowDirectionComboBox.Items.Add(dir);
-            }
-
-            // Populate snow scale combo box
-            var snowScales = new[] { "Мелкие (0.6x)", "Обычные (1.0x)", "Крупные (1.5x)", "Очень крупные (2.0x)" };
-            foreach (var scale in snowScales)
-            {
-                SnowScaleComboBox.Items.Add(scale);
-            }
-
+            GammaPresetComboBox.ItemsSource = GammaPreset.All;
             var settings = _viewModel.LoadSettings();
             ApplySettingsToControls(settings);
+            InitializeDashboard(settings);
 
             // Initialize system monitor
             _systemMonitor.StatsUpdated += OnSystemStatsUpdated;
-            _systemMonitor.Start();
+            SnowCanvas.SetPaused(true);
 
             GammaOneSlider.ValueChanged += (_, _) =>
             OnGammaSliderChanged(GammaOneSlider, GammaOneTextBox, isFirstGamma: true);
@@ -176,6 +177,8 @@ public partial class MainWindow : Window
 
         private void ApplySettingsToControls(AppSettings settings)
         {
+            _configuredGammaHotkey = _viewModel.CreateHotkeyFromSettings(settings);
+            _configuredCornerBoostHotkey = _viewModel.CreateCornerBoostHotkeyFromSettings(settings);
             CtrlCheckBox.IsChecked = settings.UseCtrl;
             AltCheckBox.IsChecked = settings.UseAlt;
             ShiftCheckBox.IsChecked = settings.UseShift;
@@ -184,7 +187,7 @@ public partial class MainWindow : Window
             AutostartCheckBox.IsChecked = settings.Autostart;
             MinimizeToTrayCheckBox.IsChecked = settings.MinimizeToTray;
             GammaLockCheckBox.IsChecked = settings.GammaLockEnabled;
-            _reapplyScheduler.SetGammaLock(settings.GammaLockEnabled);
+            ShowGameOsdCheckBox.IsChecked = settings.ShowGameOsd;
 
             // Corner Boost hotkey
             CornerBoostCtrlCheckBox.IsChecked = settings.CornerBoostUseCtrl;
@@ -260,7 +263,6 @@ public partial class MainWindow : Window
     {
         _trayManager.EnabledChanged += (_, enabled) =>
         {
-            _trayManager.SetEnabled(enabled);
             _viewModel.SetEnabled(enabled);
             SyncTrayPresentation();
         };
@@ -276,13 +278,11 @@ public partial class MainWindow : Window
         {
             _viewModel.ActivateProfile(profileId, apply: true);
             SchedulePersistSettings();
-            _reapplyScheduler.Boost();
         };
         _trayManager.NextProfileRequested += (_, _) =>
         {
             _viewModel.ToggleActiveProfileGamma();
             SchedulePersistSettings();
-            _reapplyScheduler.Boost();
         };
         _trayManager.ResetGammaRequested += (_, _) => _viewModel.ResetToDefaultGamma();
     }
@@ -306,53 +306,41 @@ public partial class MainWindow : Window
             PersistSettingsFromUi();
         };
 
-        _reapplyScheduler.Start();
     }
 
     private void MainWindow_Loaded(object sender, RoutedEventArgs e)
     {
-        // Register Gamma toggle hotkey
-        var hotkey = BuildHotkeyFromUi() ?? new HotkeyDefinition { Key = Key.F9 };
-        var result = _hotkeyManager.RegisterGamma(this, hotkey);
-        if (result.Success)
+        Loaded -= MainWindow_Loaded;
+        StartDashboard();
+        var foregroundWatcher = new ForegroundWatcher(QueueForegroundCheck);
+        _foregroundWatcher = foregroundWatcher;
+        ConfigureLockTimer();
+        SyncUiActivity();
+        WireHotkeyPressed();
+        var gammaResult = _hotkeyManager.RegisterGamma(this, _configuredGammaHotkey);
+        _viewModel.SetActiveHotkey(_hotkeyManager.RegisteredGamma);
+        if (!gammaResult.Success)
         {
-            WireHotkeyPressed();
-            _viewModel.SetActiveHotkey(hotkey);
-        }
-        else
-        {
-            var err = result.ErrorMessage ?? "Ошибка регистрации хоткея";
-            _viewModel.OnStartupReady(hotkey, registered: false, err);
-            System.Windows.MessageBox.Show(
-                $"Не удалось зарегистрировать глобальный хоткей ({hotkey}).\n\nВозможно, комбинация уже занята другой программой (ошибка Windows 1409).\n\nДетали: {err}",
-                "Gamma Toggle - Ошибка хоткея",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
+            ReportHotkeyError(gammaResult.ErrorMessage);
         }
 
-        // Register Corner Boost hotkey
-        var cornerBoostHotkey = BuildCornerBoostHotkeyFromUi();
-        if (cornerBoostHotkey is not null && cornerBoostHotkey.Key != Key.None)
+        if (_configuredCornerBoostHotkey.Key != Key.None)
         {
-            var cbResult = _hotkeyManager.RegisterCornerBoost(this, cornerBoostHotkey);
-            if (!cbResult.Success)
+            var boostResult = _hotkeyManager.RegisterCornerBoost(this, _configuredCornerBoostHotkey);
+            if (!boostResult.Success)
             {
-                var err = cbResult.ErrorMessage ?? "Ошибка регистрации хоткея Corner Boost";
-                System.Windows.MessageBox.Show(
-                    $"Не удалось зарегистрировать хоткей Corner Boost ({cornerBoostHotkey}).\n\nВозможно, комбинация уже занята другой программой (ошибка Windows 1409).\n\nДетали: {err}",
-                    "Gamma Toggle - Ошибка хоткея Corner Boost",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
+                ReportHotkeyError(boostResult.ErrorMessage);
             }
         }
 
-        _viewModel.ApplyCurrentGamma(boostReapply: true);
+        _viewModel.ApplyCurrentGamma();
         SyncTrayPresentation();
         InvalidateGammaCurve();
     }
 
     private void MainWindow_Closing(object? sender, CancelEventArgs e)
     {
+        _cardLayout.FinishGesture();
         if (!_isExitRequested)
         {
             e.Cancel = true;
@@ -360,11 +348,40 @@ public partial class MainWindow : Window
             return;
         }
 
+        RememberWindowPlacement();
+    }
+
+    private void MainWindow_Closed(object? sender, EventArgs e)
+    {
+        _isExitRequested = true;
+        _hotkeyManager.Dispose();
+        if (_dashboardReady)
+        {
+            try
+            {
+                PersistSettingsFromUi();
+            }
+            catch (Exception ex)
+            {
+                Utils.FileLogger.Instance.Error("Could not save settings on exit", ex);
+            }
+        }
+
+        StopDashboard();
         UnsubscribeProfile(_subscribedProfile);
         _previewTimer.Stop();
         _saveTimer.Stop();
-        _reapplyScheduler.Stop();
-        _hotkeyManager.Dispose();
+        _reapplyScheduler.Dispose();
+        _foregroundUpdate?.Abort();
+        _curveUpdate?.Abort();
+        _foregroundWatcher?.Dispose();
+        _updateCancellation.Cancel();
+        _updateCancellation.Dispose();
+        _viewModel.GameOsdRequested -= ShowGameOsd;
+        _viewModel.PropertyChanged -= ViewModel_PropertyChanged;
+        _viewModel.TrayPresentationChanged -= SyncTrayPresentation;
+        _systemMonitor.StatsUpdated -= OnSystemStatsUpdated;
+        _osdOverlay?.Close();
         _trayManager.Dispose();
         _systemMonitor.Dispose();
         _viewModel.Dispose();
@@ -372,24 +389,13 @@ public partial class MainWindow : Window
 
     private void SaveProfileButton_Click(object sender, RoutedEventArgs e)
     {
-        CommitEditorFields();
-        _viewModel.CommitSelectedProfileEdits();
-        PersistSettingsFromUi();
-        _trayManager.ShowBalloon("Gamma Toggle", "Профиль сохранён");
-    }
-
-    private void ApplyButton_Click(object sender, RoutedEventArgs e)
-    {
-        CommitEditorFields();
-        _viewModel.CommitSelectedProfileEdits();
-
-        if (!TryApplyFromUi(persistSettings: true, registerHotkey: true))
+        if (TryApplyFromUi())
         {
-            return;
+            _trayManager.ShowBalloon("Gamma Toggle", "Профиль сохранён");
         }
-
-        _reapplyScheduler.Boost();
     }
+
+    private void ApplyButton_Click(object sender, RoutedEventArgs e) => TryApplyFromUi();
 
     private void ResetGammaButton_Click(object sender, RoutedEventArgs e) => _viewModel.ResetToDefaultGamma();
 
@@ -438,11 +444,15 @@ public partial class MainWindow : Window
         _viewModel.CommitSelectedProfileEdits();
         _viewModel.ActivateProfile(_viewModel.SelectedProfile, apply: true);
         SchedulePersistSettings();
-        _reapplyScheduler.Boost();
     }
 
-    private void ProfilesListBox_SelectionChanged(object sender, SelectionChangedEventArgs e) =>
-        SyncEditorFromSelectedProfile();
+    private void ProfilesListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_uiActive)
+        {
+            SyncEditorFromSelectedProfile();
+        }
+    }
 
     private void ProfilesListBox_MouseDoubleClick(object sender, MouseButtonEventArgs e)
     {
@@ -454,7 +464,6 @@ public partial class MainWindow : Window
         CommitEditorFields();
         _viewModel.ActivateProfile(_viewModel.SelectedProfile, apply: true);
         SchedulePersistSettings();
-        _reapplyScheduler.Boost();
     }
 
     private void ProfileNameTextBox_LostFocus(object sender, RoutedEventArgs e) => CommitProfileName();
@@ -495,51 +504,37 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private bool TryApplyFromUi(bool persistSettings, bool registerHotkey)
+    private bool TryApplyFromUi()
     {
-        if (_viewModel.TryBuildHotkey(
-                CtrlCheckBox.IsChecked == true,
-                AltCheckBox.IsChecked == true,
-                ShiftCheckBox.IsChecked == true,
-                WinCheckBox.IsChecked == true,
-                HotkeyComboBox.SelectedItem as string,
-                out var error) is not { } hotkey)
+        if (BuildHotkeyFromUi() is not { } gamma)
         {
-            StatusTextBlock.Text = error;
+            StatusTextBlock.Text = "Ошибка: выберите хоткей гаммы";
             return false;
         }
 
-        var autostart = AutostartCheckBox.IsChecked == true;
-        _viewModel.SetAutostart(autostart);
-
-        if (registerHotkey)
+        var cornerBoost = BuildCornerBoostHotkeyFromUi() ?? new HotkeyDefinition { Key = Key.None };
+        var result = _hotkeyManager.RegisterHotkeys(this, gamma, cornerBoost);
+        _viewModel.SetActiveHotkey(_hotkeyManager.RegisteredGamma);
+        if (!result.Success)
         {
-            var result = _hotkeyManager.RegisterGamma(this, hotkey);
-            if (!result.Success)
-            {
-                var err = result.ErrorMessage ?? "Ошибка регистрации хоткея";
-                _viewModel.OnHotkeyRegistrationFailed(err);
-                StatusTextBlock.Text = _viewModel.StatusMessage;
-                System.Windows.MessageBox.Show(
-                    $"Не удалось зарегистрировать глобальный хоткей ({hotkey}).\n\nВозможно, комбинация уже занята другой программой (ошибка Windows 1409).\n\nДетали: {err}",
-                    "Gamma Toggle - Ошибка хоткея",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
-                return false;
-            }
-
-            WireHotkeyPressed();
-            _viewModel.OnHotkeyRegistered(hotkey);
+            ReportHotkeyError(result.ErrorMessage);
+            return false;
         }
 
-        if (persistSettings)
-        {
-            PersistSettingsFromUi();
-        }
-
-        StatusTextBlock.Text = _viewModel.StatusMessage;
-        SyncTrayPresentation();
+        _configuredGammaHotkey = gamma;
+        _configuredCornerBoostHotkey = cornerBoost;
+        CommitEditorFields();
+        _viewModel.CommitSelectedProfileEdits();
+        _viewModel.SetAutostart(AutostartCheckBox.IsChecked == true);
+        PersistSettingsFromUi();
         return true;
+    }
+
+    private void ReportHotkeyError(string? error)
+    {
+        var message = error ?? "Ошибка регистрации хоткея";
+        _viewModel.OnHotkeyRegistrationFailed(message);
+        System.Windows.MessageBox.Show(this, message, "Gamma Toggle — Ошибка хоткея", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private HotkeyDefinition? BuildHotkeyFromUi() =>
@@ -571,16 +566,18 @@ public partial class MainWindow : Window
             var snowDirection = SnowDirectionComboBox.SelectedItem as string ?? "Сверху вниз";
             var snowSpeed = SnowSpeedSlider.Value;
             var snowSway = SnowSwaySlider.Value;
-            var cornerBoostHotkeyKey = CornerBoostHotkeyComboBox.SelectedItem as string ?? "None";
+            var gammaModifiers = _configuredGammaHotkey.Modifiers;
+            var cornerBoostModifiers = _configuredCornerBoostHotkey.Modifiers;
             var settings = _viewModel.CaptureSettings(
-                CtrlCheckBox.IsChecked == true,
-                AltCheckBox.IsChecked == true,
-                ShiftCheckBox.IsChecked == true,
-                WinCheckBox.IsChecked == true,
-                HotkeyComboBox.SelectedItem as string ?? "F9",
+                gammaModifiers.HasFlag(ModifierKeys.Control),
+                gammaModifiers.HasFlag(ModifierKeys.Alt),
+                gammaModifiers.HasFlag(ModifierKeys.Shift),
+                gammaModifiers.HasFlag(ModifierKeys.Windows),
+                _configuredGammaHotkey.Key.ToString(),
                 AutostartCheckBox.IsChecked == true,
                 MinimizeToTrayCheckBox.IsChecked == true,
                 GammaLockCheckBox.IsChecked == true,
+                ShowGameOsdCheckBox.IsChecked == true,
                 theme,
                 AccentComboBox.SelectedItem as string ?? "По теме",
                 snowRate,
@@ -590,11 +587,16 @@ public partial class MainWindow : Window
                 snowDirection,
                 snowSpeed,
                 snowSway,
-                CornerBoostCtrlCheckBox.IsChecked == true,
-                CornerBoostAltCheckBox.IsChecked == true,
-                CornerBoostShiftCheckBox.IsChecked == true,
-                CornerBoostWinCheckBox.IsChecked == true,
-                cornerBoostHotkeyKey);
+                cornerBoostModifiers.HasFlag(ModifierKeys.Control),
+                cornerBoostModifiers.HasFlag(ModifierKeys.Alt),
+                cornerBoostModifiers.HasFlag(ModifierKeys.Shift),
+                cornerBoostModifiers.HasFlag(ModifierKeys.Windows),
+                _configuredCornerBoostHotkey.Key.ToString());
+            settings.TargetMonitorId = _selectedDisplay?.Id;
+            settings.WindowPlacement = _windowPlacement;
+            settings.CardLayout = _cardLayout.Capture();
+            settings.UiScale = (int)UiScaleSlider.Value;
+            settings.Osd = CaptureOsdSettings();
             _viewModel.SaveSettings(settings);
         }
 
@@ -730,24 +732,6 @@ public partial class MainWindow : Window
         PersistSettingsFromUi();
     }
 
-    private void CornerBoostHotkeyComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (!IsLoaded)
-        {
-            return;
-        }
-        PersistSettingsFromUi();
-    }
-
-    private void CornerBoostModifiers_Changed(object sender, RoutedEventArgs e)
-    {
-        if (!IsLoaded)
-        {
-            return;
-        }
-        PersistSettingsFromUi();
-    }
-
     private void BehaviorSetting_Changed(object sender, RoutedEventArgs e)
     {
         if (!IsLoaded)
@@ -756,7 +740,7 @@ public partial class MainWindow : Window
         }
 
         _viewModel.SetAutostart(AutostartCheckBox.IsChecked == true);
-        _reapplyScheduler.SetGammaLock(GammaLockCheckBox.IsChecked == true);
+        ConfigureLockTimer();
         PersistSettingsFromUi();
     }
 
@@ -812,25 +796,76 @@ public partial class MainWindow : Window
 
     private void MainWindow_StateChanged(object? sender, EventArgs e)
     {
-        if (_isExitRequested || WindowState != WindowState.Minimized)
+        if (WindowState == WindowState.Maximized)
+        {
+            WindowState = WindowState.Normal;
+            UpdateWindowLimits(ensureVisible: true);
+            return;
+        }
+
+        SyncUiActivity();
+        if (!_isExitRequested && WindowState == WindowState.Minimized && MinimizeToTrayCheckBox.IsChecked == true)
+        {
+            Dispatcher.BeginInvoke(HideToTray, DispatcherPriority.Background);
+        }
+    }
+
+    private void SyncUiActivity()
+    {
+        var active = _dashboardReady && !_isExitRequested && IsVisible && WindowState == WindowState.Normal;
+        if (active == _uiActive)
         {
             return;
         }
 
-        if (MinimizeToTrayCheckBox.IsChecked == true)
+        _uiActive = active;
+        SnowCanvas.SetPaused(!active);
+        if (active)
         {
-            Dispatcher.BeginInvoke(HideToTray, DispatcherPriority.Background);
+            StatusTextBlock.Text = _viewModel.StatusMessage;
+            SyncEditorFromSelectedProfile();
+            _systemMonitor.Resume();
+        }
+        else
+        {
+            _systemMonitor.Pause();
+            _previewTimer.Stop();
+            UnsubscribeProfile(_subscribedProfile);
+            _subscribedProfile = null;
         }
 
-        // Pause system monitor when minimized to tray
-        _systemMonitor.Pause();
+        RefreshForeground();
+    }
+
+    private bool ShouldReapplyGamma =>
+        GammaLockCheckBox.IsChecked == true && _foregroundNeedsLock;
+
+    private void ConfigureLockTimer() =>
+        _reapplyScheduler.Configure(_viewModel.IsEnabled, ShouldReapplyGamma,
+            _foregroundWatcher?.IsActive != true);
+
+    private void RefreshForeground()
+    {
+        _viewModel.CheckActiveWindowAndAutoSwitch();
+        _foregroundNeedsLock = _viewModel.ForegroundMatchesProfile || DisplayService.IsForegroundFullScreen();
+        ConfigureLockTimer();
+    }
+
+    private void QueueForegroundCheck()
+    {
+        if (_isExitRequested || !_viewModel.IsEnabled || _foregroundUpdate?.Status == DispatcherOperationStatus.Pending)
+        {
+            return;
+        }
+
+        _foregroundUpdate = Dispatcher.InvokeAsync(RefreshForeground, DispatcherPriority.Background);
     }
 
     private void OnSystemStatsUpdated(double cpu, double ram, double? gpu)
     {
         Dispatcher.BeginInvoke(() =>
         {
-            if (!IsLoaded) return;
+            if (!_uiActive || _isExitRequested) return;
 
             // Update CPU badge
             CpuText.Text = $"CPU {cpu:F0}%";
@@ -862,25 +897,21 @@ public partial class MainWindow : Window
 
     private void WireHotkeyPressed()
     {
-        _hotkeyManager.GammaHotkeyPressed -= HotkeyManager_GammaHotkeyPressed;
         _hotkeyManager.GammaHotkeyPressed += HotkeyManager_GammaHotkeyPressed;
-        
-        _hotkeyManager.CornerBoostHotkeyPressed -= HotkeyManager_CornerBoostHotkeyPressed;
         _hotkeyManager.CornerBoostHotkeyPressed += HotkeyManager_CornerBoostHotkeyPressed;
     }
 
     private void HotkeyManager_GammaHotkeyPressed(object? sender, EventArgs e)
     {
+        RefreshForeground();
         _viewModel.ToggleActiveProfileGamma();
         SchedulePersistSettings();
-        _reapplyScheduler.Boost();
     }
 
     private void HotkeyManager_CornerBoostHotkeyPressed(object? sender, EventArgs e)
     {
         _viewModel.ToggleCornerBoost();
         SchedulePersistSettings();
-        _reapplyScheduler.Boost();
         InvalidateGammaCurve();
     }
 
@@ -889,6 +920,118 @@ public partial class MainWindow : Window
         _trayManager.RebuildProfileMenu(_viewModel.GetTrayProfiles());
         _trayManager.SetEnabled(_viewModel.IsEnabled);
         _trayManager.UpdateTrayText(_viewModel.TrayHint);
+    }
+
+    private void ShowGameOsd(string message)
+    {
+        if (ShowGameOsdCheckBox.IsChecked == true)
+        {
+            DisplayOsd(message);
+        }
+    }
+
+    private void ShowGameOsdCheckBox_Click(object sender, RoutedEventArgs e)
+    {
+        if (ShowGameOsdCheckBox.IsChecked != true)
+        {
+            _osdOverlay?.HideMessage();
+        }
+
+        PersistSettingsFromUi();
+    }
+
+    private void SyncColorControls(ColorCorrection color)
+    {
+        RedSlider.Value = color.Red;
+        GreenSlider.Value = color.Green;
+        BlueSlider.Value = color.Blue;
+        ShadowContrastSlider.Value = color.ShadowContrast;
+    }
+
+    private void ColorSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (!IsLoaded || _isSyncingGammaUi)
+        {
+            return;
+        }
+
+        SetSelectedColor(new ColorCorrection((int)RedSlider.Value, (int)GreenSlider.Value,
+            (int)BlueSlider.Value, (int)ShadowContrastSlider.Value));
+    }
+
+    private void ResetColorButton_Click(object sender, RoutedEventArgs e) =>
+        SetSelectedColor(ColorCorrection.Neutral);
+
+    private void SetSelectedColor(ColorCorrection color)
+    {
+        if (_viewModel.SelectedProfile is not { } profile || profile.Color == color)
+        {
+            return;
+        }
+
+        profile.Color = color;
+        _viewModel.PreviewProfile(profile.UseFirstGamma);
+        SchedulePersistSettings();
+    }
+
+    private void GammaPresetComboBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (GammaPresetComboBox.SelectedItem is GammaPreset preset)
+        {
+            _viewModel.ApplyPreset(preset);
+            GammaPresetComboBox.SelectedIndex = -1;
+            PersistSettingsFromUi();
+        }
+    }
+
+    private async void CheckUpdatesButton_Click(object sender, RoutedEventArgs e)
+    {
+        CheckUpdatesButton.IsEnabled = false;
+        UpdateStatusTextBlock.Visibility = Visibility.Visible;
+        UpdateStatusTextBlock.Text = "Проверяем обновления…";
+        var token = _updateCancellation.Token;
+        try
+        {
+            var update = await _updateService.CheckAsync(token);
+            if (update is null)
+            {
+                UpdateStatusTextBlock.Text = $"Установлена последняя версия (v{_updateService.CurrentVersion.ToString(3)})";
+                return;
+            }
+
+            var version = update.Version.Revision > 0 ? update.Version.ToString(4) : update.Version.ToString(3);
+            UpdateStatusTextBlock.Text = $"Доступна версия v{version}.";
+            if (update.Installer is not { } installer)
+            {
+                UpdateStatusTextBlock.Text += " MSI ещё не опубликован.";
+                return;
+            }
+
+            var choice = System.Windows.MessageBox.Show(this,
+                $"Доступна версия v{version}. Скачать MSI и запустить установщик? GammaToggleApp закроется после запуска установщика.",
+                "Обновление GammaToggleApp", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No);
+            if (choice != MessageBoxResult.Yes)
+            {
+                return;
+            }
+
+            UpdateStatusTextBlock.Text = $"Скачиваем v{version}…";
+            await _updateService.DownloadAndLaunchAsync(installer, token);
+            _isExitRequested = true;
+            Close();
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+        }
+        catch (Exception ex)
+        {
+            Utils.FileLogger.Instance.Error("Update failed", ex);
+            UpdateStatusTextBlock.Text = "Не удалось проверить или установить обновление.";
+        }
+        finally
+        {
+            CheckUpdatesButton.IsEnabled = true;
+        }
     }
 
         private void SyncEditorFromSelectedProfile()
@@ -912,13 +1055,14 @@ public partial class MainWindow : Window
                 ProfileNameTextBox.Text = profile.Name;
                 GammaOneSlider.Value = profile.GammaOne;
                 GammaOneTextBox.Text = profile.GammaOne.ToString();
-                GammaOneExponentLabel.Text = $"γ = {profile.GammaOne / 100.0:F2}";
+                GammaOneExponentLabel.Text = profile.GammaOneExponentText;
                 GammaTwoSlider.Value = profile.GammaTwo;
                 GammaTwoTextBox.Text = profile.GammaTwo.ToString();
-                GammaTwoExponentLabel.Text = $"γ = {profile.GammaTwo / 100.0:F2}";
+                GammaTwoExponentLabel.Text = profile.GammaTwoExponentText;
                 DarkCornerBoostCheckBox.IsChecked = profile.DarkCornerBoost;
                 ShadowBoostSlider.Value = profile.ShadowBoostLevel;
                 ShadowBoostTextBox.Text = profile.ShadowBoostLevel.ToString();
+                SyncColorControls(profile.Color);
                 IsDefaultDesktopCheckBox.IsChecked = profile.IsDefaultDesktop;
                 AttachedProcessesTextBox.Text = profile.AttachedProcesses;
             }
@@ -950,12 +1094,12 @@ public partial class MainWindow : Window
                     case nameof(ProfileItemViewModel.GammaOne):
                         GammaOneSlider.Value = profile.GammaOne;
                         GammaOneTextBox.Text = profile.GammaOne.ToString();
-                        GammaOneExponentLabel.Text = $"γ = {profile.GammaOne / 100.0:F2}";
+                        GammaOneExponentLabel.Text = profile.GammaOneExponentText;
                         break;
                     case nameof(ProfileItemViewModel.GammaTwo):
                         GammaTwoSlider.Value = profile.GammaTwo;
                         GammaTwoTextBox.Text = profile.GammaTwo.ToString();
-                        GammaTwoExponentLabel.Text = $"γ = {profile.GammaTwo / 100.0:F2}";
+                        GammaTwoExponentLabel.Text = profile.GammaTwoExponentText;
                         break;
                     case nameof(ProfileItemViewModel.Name):
                         if (ProfileNameTextBox.Text != profile.Name)
@@ -970,6 +1114,9 @@ public partial class MainWindow : Window
                         break;
                     case nameof(ProfileItemViewModel.DarkCornerBoost):
                         DarkCornerBoostCheckBox.IsChecked = profile.DarkCornerBoost;
+                        break;
+                    case nameof(ProfileItemViewModel.Color):
+                        SyncColorControls(profile.Color);
                         break;
                     case nameof(ProfileItemViewModel.IsDefaultDesktop):
                         IsDefaultDesktopCheckBox.IsChecked = profile.IsDefaultDesktop;
@@ -1054,11 +1201,11 @@ public partial class MainWindow : Window
 
             if (isFirstGamma)
             {
-                GammaOneExponentLabel.Text = $"γ = {value / 100.0:F2}";
+                GammaOneExponentLabel.Text = $"γ = {GammaValues.ToExponent(value):F2}";
             }
             else
             {
-                GammaTwoExponentLabel.Text = $"γ = {value / 100.0:F2}";
+                GammaTwoExponentLabel.Text = $"γ = {GammaValues.ToExponent(value):F2}";
             }
 
             _previewFirstGamma = isFirstGamma;
@@ -1120,11 +1267,11 @@ public partial class MainWindow : Window
                 textBox.Text = value.ToString();
                 if (isFirstGamma)
                 {
-                    GammaOneExponentLabel.Text = $"γ = {value / 100.0:F2}";
+                    GammaOneExponentLabel.Text = $"γ = {GammaValues.ToExponent(value):F2}";
                 }
                 else
                 {
-                    GammaTwoExponentLabel.Text = $"γ = {value / 100.0:F2}";
+                    GammaTwoExponentLabel.Text = $"γ = {GammaValues.ToExponent(value):F2}";
                 }
             }
             finally
@@ -1173,7 +1320,6 @@ public partial class MainWindow : Window
             _viewModel.CommitSelectedProfileEdits();
             InvalidateGammaCurve();
             SchedulePersistSettings();
-            _reapplyScheduler.Boost();
         }
 
     private void ShadowBoostTextBox_LostFocus(object sender, RoutedEventArgs e) =>
@@ -1270,17 +1416,26 @@ public partial class MainWindow : Window
             return;
         }
 
-        var runningProcesses = System.Diagnostics.Process.GetProcesses()
-            .Where(p => {
-                try { return p.MainWindowHandle != IntPtr.Zero && !string.IsNullOrWhiteSpace(p.ProcessName); }
-                catch { return false; }
-            })
-            .Select(p => p.ProcessName + ".exe")
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(n => n)
-            .ToList();
+        var runningProcesses = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var process in System.Diagnostics.Process.GetProcesses())
+        {
+            using (process)
+            {
+                try
+                {
+                    if (process.MainWindowHandle != IntPtr.Zero && process.ProcessName is { Length: > 0 } name)
+                    {
+                        runningProcesses.Add(name + ".exe");
+                    }
+                }
+                catch (Exception ex) when (ex is InvalidOperationException or Win32Exception)
+                {
+                    // The process may have exited during enumeration.
+                }
+            }
+        }
 
-        var picker = new RunningProcessPickerDialog(runningProcesses)
+        var picker = new RunningProcessPickerDialog(runningProcesses.ToList())
         {
             Owner = this
         };
@@ -1340,11 +1495,10 @@ public partial class MainWindow : Window
 
     private void HideToTray()
     {
-        WindowState = WindowState.Normal;
+        RememberWindowPlacement();
         Hide();
         ShowInTaskbar = false;
         _trayManager.ShowBalloon("Gamma Toggle", "Приложение свернуто в трей.");
-        _systemMonitor.Pause();
     }
 
     private void MinimizeToTaskbar()
@@ -1356,28 +1510,16 @@ public partial class MainWindow : Window
 
     public void ShowFromTray()
     {
-        Show();
-        WindowState = WindowState.Normal;
-        Activate();
         ShowInTaskbar = true;
-        _systemMonitor.Resume();
+        WindowState = WindowState.Normal;
+        UpdateWindowLimits(ensureVisible: true);
+        Show();
+        Activate();
     }
 
-    private void GammaCurveCanvas_Loaded(object sender, RoutedEventArgs e)
-    {
-        if (IsLoaded)
-        {
-            DrawGammaCurve();
-        }
-    }
+    private void GammaCurveCanvas_Loaded(object sender, RoutedEventArgs e) => InvalidateGammaCurve();
 
-    private void GammaCurveCanvas_SizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        if (IsLoaded)
-        {
-            DrawGammaCurve();
-        }
-    }
+    private void GammaCurveCanvas_SizeChanged(object sender, SizeChangedEventArgs e) => InvalidateGammaCurve();
 
     private void DrawGammaCurve()
     {
@@ -1411,11 +1553,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Get current profile settings
         var profile = _viewModel.SelectedProfile;
-        var gamma = profile.UseFirstGamma ? profile.GammaOne / 100.0 : profile.GammaTwo / 100.0;
-        var darkCornerBoost = profile.DarkCornerBoost;
-        var shadowBoostLevel = profile.ShadowBoostLevel;
+        var gamma = GammaValues.ToExponent(profile.ActiveGammaValue);
+        Span<ushort> ramp = stackalloc ushort[GammaRamp.Length];
+        GammaRamp.Fill(ramp, gamma, profile.DarkCornerBoost, profile.ShadowBoostLevel, profile.Color);
 
         // Coordinate transformation: input [0,1] -> x [marginLeft, width-marginRight]
         // output [0,1] -> y [height-marginBottom, marginTop] (inverted Y)
@@ -1474,113 +1615,36 @@ public partial class MainWindow : Window
         };
         canvas.Children.Add(baseline);
 
-        // Calculate gamma curve points (matching GammaController.FillGammaRamp math)
-        const int pointCount = 120;
-        var points = new PointCollection();
+        var accentAmberBrush = (System.Windows.Media.Brush)FindResource("AccentAmberBrush");
+        var accentAmberColor = (System.Windows.Media.Color)FindResource("AccentAmber");
+        var rgb = profile.Color;
+        var sharedCurve = rgb.Red == rgb.Green && rgb.Green == rgb.Blue;
+        System.Windows.Media.Brush[] strokes = sharedCurve
+            ? [accentAmberBrush]
+            : [System.Windows.Media.Brushes.IndianRed, System.Windows.Media.Brushes.MediumSeaGreen, System.Windows.Media.Brushes.CornflowerBlue];
 
-        for (int i = 0; i <= pointCount; i++)
+        for (var channel = 0; channel < strokes.Length; channel++)
         {
-            var input = i / (double)pointCount;
-            double corrected;
-
-            if (darkCornerBoost && shadowBoostLevel > 0)
+            var points = new PointCollection(GammaRamp.ChannelSize);
+            for (var i = 0; i < GammaRamp.ChannelSize; i++)
             {
-                var intensity = Math.Clamp(shadowBoostLevel / 100.0, 0.0, 1.0);
-                var effectiveGamma = Math.Max(gamma, 0.01);
-                var standard = Math.Pow(input, 1.0 / effectiveGamma);
-
-                if (input <= 0.48)
-                {
-                    var shadowFactor = Math.Sin((0.48 - input) / 0.48 * (Math.PI / 2.0));
-                    var lifted = input + (Math.Sqrt(input) - input) * intensity * shadowFactor * 1.3;
-                    corrected = standard * (1.0 - shadowFactor * 0.7) + lifted * (shadowFactor * 0.7);
-                    corrected = Math.Max(corrected, standard);
-                }
-                else
-                {
-                    corrected = standard;
-                }
-            }
-            else
-            {
-                var effectiveGamma = Math.Max(gamma, 0.01);
-                corrected = Math.Pow(input, 1.0 / effectiveGamma);
+                var corrected = ramp[channel * GammaRamp.ChannelSize + i] / (double)ushort.MaxValue;
+                points.Add(new System.Windows.Point(
+                    marginLeft + drawWidth * i / (GammaRamp.ChannelSize - 1),
+                    height - marginBottom - corrected * drawHeight));
             }
 
-            var x = marginLeft + input * drawWidth;
-            var y = (height - marginBottom) - corrected * drawHeight;
-            points.Add(new System.Windows.Point(x, y));
+            canvas.Children.Add(new Polyline
+            {
+                Points = points,
+                Stroke = strokes[channel],
+                StrokeThickness = 2,
+                StrokeLineJoin = PenLineJoin.Round,
+                StrokeDashArray = channel == 0 ? null : new DoubleCollection { 3, 2 },
+                StrokeDashOffset = channel == 2 ? 2.5 : 0
+            });
         }
 
-        // Draw the gamma curve as a smooth Polyline with amber glow
-        var accentAmberBrush = (System.Windows.Media.Brush)FindResource("AccentAmberBrush");
-        var accentAmberDimBrush = (System.Windows.Media.Brush)FindResource("AccentAmberDimBrush");
-        var accentAmberColor = (System.Windows.Media.Color)FindResource("AccentAmber");
-        var accentAmberDimColor = (System.Windows.Media.Color)FindResource("AccentAmberDim");
-
-        var curvePolyline = new Polyline
-        {
-            Points = points,
-            Stroke = accentAmberBrush,
-            StrokeThickness = 2.5,
-            StrokeLineJoin = PenLineJoin.Round,
-            StrokeStartLineCap = PenLineCap.Round,
-            StrokeEndLineCap = PenLineCap.Round,
-            SnapsToDevicePixels = true
-        };
-
-        // Add glow effect
-        curvePolyline.Effect = new DropShadowEffect
-        {
-            Color = accentAmberColor,
-            BlurRadius = 12,
-            ShadowDepth = 0,
-            Opacity = 0.7
-        };
-
-        canvas.Children.Add(curvePolyline);
-
-        // Add a subtle secondary glow layer (wider, more transparent)
-        var curveGlow = new Polyline
-        {
-            Points = points,
-            Stroke = accentAmberDimBrush,
-            StrokeThickness = 5,
-            StrokeLineJoin = PenLineJoin.Round,
-            StrokeStartLineCap = PenLineCap.Round,
-            StrokeEndLineCap = PenLineCap.Round,
-            Opacity = 0.25,
-            SnapsToDevicePixels = true
-        };
-        curveGlow.Effect = new DropShadowEffect
-        {
-            Color = accentAmberDimColor,
-            BlurRadius = 20,
-            ShadowDepth = 0,
-            Opacity = 0.5
-        };
-        canvas.Children.Add(curveGlow);
-
-        // Draw small indicator dot at the end showing current gamma
-        var endPoint = points[^1];
-        var indicator = new Ellipse
-        {
-            Width = 8,
-            Height = 8,
-            Fill = accentAmberBrush,
-            Stroke = System.Windows.Media.Brushes.White,
-            StrokeThickness = 1.5,
-            Effect = new DropShadowEffect
-            {
-                Color = accentAmberColor,
-                BlurRadius = 8,
-                ShadowDepth = 0,
-                Opacity = 0.8
-            }
-        };
-        Canvas.SetLeft(indicator, endPoint.X - 4);
-        Canvas.SetTop(indicator, endPoint.Y - 4);
-        canvas.Children.Add(indicator);
 
         // Label showing gamma value - top-left badge
         var gammaLabel = new TextBlock
@@ -1606,9 +1670,15 @@ public partial class MainWindow : Window
 
     private void InvalidateGammaCurve()
     {
-        if (IsLoaded)
+        if (_uiActive && _curveUpdate?.Status != DispatcherOperationStatus.Pending)
         {
-            DrawGammaCurve();
+            _curveUpdate = Dispatcher.InvokeAsync(() =>
+            {
+                if (_uiActive && !_isExitRequested)
+                {
+                    DrawGammaCurve();
+                }
+            }, DispatcherPriority.Render);
         }
     }
 }

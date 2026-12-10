@@ -38,7 +38,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public event PropertyChangedEventHandler? PropertyChanged;
     public event Action? TrayPresentationChanged;
-    public event Action? ReapplyBoostRequested;
+    private const string GammaApplyError = "Ошибка применения гаммы";
+    public event Action<string>? GameOsdRequested;
 
     public ObservableCollection<ProfileItemViewModel> Profiles { get; }
 
@@ -132,6 +133,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         bool autostart,
         bool minimizeToTray,
         bool gammaLockEnabled,
+        bool showGameOsd,
         string theme,
         string accentOverride,
         string snowRefreshRate,
@@ -162,6 +164,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             Autostart = autostart,
             MinimizeToTray = minimizeToTray,
             GammaLockEnabled = gammaLockEnabled,
+            ShowGameOsd = showGameOsd,
             Theme = theme,
             AccentOverride = accentOverride,
             SnowRefreshRate = snowRefreshRate,
@@ -253,7 +256,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         if (apply && IsEnabled)
         {
-            ApplyCurrentGamma(boostReapply: true);
+            if (ApplyCurrentGamma() && !manual)
+            {
+                ShowGammaOsd(profile);
+            }
         }
         else
         {
@@ -282,8 +288,33 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         active.UseFirstGamma = !active.UseFirstGamma;
-        ApplyCurrentGamma(boostReapply: true);
+        if (ApplyCurrentGamma())
+        {
+            ShowGammaOsd(active);
+        }
         NotifyTrayPresentationChanged();
+    }
+
+    public void ApplyPreset(GammaPreset preset)
+    {
+        if (SelectedProfile is not { } profile)
+        {
+            return;
+        }
+
+        profile.GammaTwo = GammaValues.FromExponent(preset.Gamma);
+        profile.UseFirstGamma = false;
+        profile.DarkCornerBoost = preset.DarkCornerBoost;
+        profile.ShadowBoostLevel = preset.ShadowBoostLevel;
+        profile.Color = preset.Color;
+        ActivateProfile(profile);
+    }
+
+    private void ShowGammaOsd(ProfileItemViewModel profile)
+    {
+        var slot = profile.UseFirstGamma ? 1 : 2;
+        var gamma = GammaValues.ToExponent(profile.ActiveGammaValue);
+        GameOsdRequested?.Invoke($"{profile.Name} · Гамма {slot} ({gamma:0.00})");
     }
 
     public void ToggleCornerBoost()
@@ -296,7 +327,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         }
 
         active.DarkCornerBoost = !active.DarkCornerBoost;
-        ApplyCurrentGamma(boostReapply: true);
+        ApplyCurrentGamma();
         NotifyTrayPresentationChanged();
     }
 
@@ -316,10 +347,10 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         var profile = SelectedProfile!;
         var value = isFirstGamma ? profile.GammaOne : profile.GammaTwo;
-        ApplyGammaValue(value, boostReapply: true);
+        ApplyGammaValue(profile, value);
     }
 
-    public bool ApplyCurrentGamma(bool boostReapply = false)
+    public bool ApplyCurrentGamma()
     {
         var active = Profiles.FirstOrDefault(p => p.Id == _activeProfileId);
         if (active is null)
@@ -328,7 +359,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             return true;
         }
 
-        return ApplyGammaValue(active.ActiveGammaValue, boostReapply);
+        return ApplyGammaValue(active, active.ActiveGammaValue);
+    }
+
+    internal void ConfigureDisplays(IReadOnlyList<DisplayInfo> displays, string? target, bool topologyChanged) =>
+        _gammaController.ConfigureDisplays(displays, target, topologyChanged);
+
+    internal void RefreshCurrentGamma()
+    {
+        if (IsEnabled && Profiles.FirstOrDefault(profile => profile.IsActive) is { } active)
+        {
+            ApplyGammaValue(active, active.ActiveGammaValue, refreshing: true);
+        }
     }
 
     public bool TrySetSelectedGammaOne(int value, out string errorMessage) =>
@@ -395,7 +437,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
         if (SelectedProfile.Id == _activeProfileId && IsEnabled)
         {
-            ApplyCurrentGamma(boostReapply: true);
+            ApplyCurrentGamma();
         }
 
         UpdateStatusSummary();
@@ -442,15 +484,19 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     public void SetAutostart(bool enabled) => _autostartManager.SetEnabled(enabled);
 
-    public void SetActiveHotkey(HotkeyDefinition hotkey)
+    public void SetActiveHotkey(HotkeyDefinition? hotkey)
     {
-        _activeHotkey = hotkey;
+        if (_activeHotkey != hotkey)
+        {
+            _activeHotkey = hotkey;
+            OnPropertyChanged(nameof(ActiveHotkey));
+        }
+
         UpdateStatusSummary();
     }
 
     public void ResetToDefaultGamma()
     {
-        // Сброс параметров активного профиля на дефолтные (γ = 1.0 = значение 100)
         var active = Profiles.FirstOrDefault(p => p.Id == _activeProfileId);
         if (active is not null)
         {
@@ -459,41 +505,27 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             active.UseFirstGamma = true;
             active.DarkCornerBoost = false;
             active.ShadowBoostLevel = 0;
+            active.Color = ColorCorrection.Neutral;
         }
 
-        // Применяем γ = 1.0 к монитору
-        _ = _gammaController.RestoreDefaultGamma();
-        
-        // Сохраняем сброшенные параметры в SettingsService, чтобы GammaLock видел новое целевое значение
+        var restored = _gammaController.RestoreDefaultGamma();
         if (active is not null)
         {
-            _settingsService.Save(new AppSettings
-            {
-                Profiles = Profiles.Select(p => p.ToModel()).ToList(),
-                ActiveProfileId = _activeProfileId,
-                // Остальные настройки сохраняем текущие
-                HotkeyKey = _activeHotkey?.Key.ToString() ?? "F9",
-                UseCtrl = _activeHotkey?.Modifiers.HasFlag(ModifierKeys.Control) ?? false,
-                UseAlt = _activeHotkey?.Modifiers.HasFlag(ModifierKeys.Alt) ?? false,
-                UseShift = _activeHotkey?.Modifiers.HasFlag(ModifierKeys.Shift) ?? false,
-                UseWin = _activeHotkey?.Modifiers.HasFlag(ModifierKeys.Windows) ?? false,
-                Autostart = _autostartManager.IsEnabled(),
-                MinimizeToTray = true,
-                GammaLockEnabled = true,
-                Theme = "SKELP Amber",
-                AccentOverride = "По теме",
-                SnowRefreshRate = "60 Гц",
-                SnowColor = "Белый",
-                SnowShape = "Снежинки",
-                SnowScale = 1.0,
-                SnowDirection = "Сверху вниз",
-                SnowSpeed = 1.0,
-                SnowSway = 1.0,
-                CornerBoostHotkeyKey = "None"
-            });
+            var settings = _settingsService.Load();
+            settings.Profiles = Profiles.Select(p => p.ToModel()).ToList();
+            settings.ActiveProfileId = _activeProfileId;
+            _settingsService.Save(settings);
+        }
+
+        NotifyTrayPresentationChanged();
+        if (!restored)
+        {
+            StatusMessage = "Ошибка сброса гаммы";
+            return;
         }
 
         StatusMessage = "Сброшено: γ = 1.0 (стандарт Windows)";
+        GameOsdRequested?.Invoke(active is null ? "Сброс гаммы (1.00)" : $"{active.Name} · Сброс гаммы (1.00)");
         _logger.Info("Gamma reset to 1.0 by user. Profile parameters reset to defaults.");
     }
 
@@ -510,32 +542,14 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        ApplyCurrentGamma(boostReapply: true);
+        ApplyCurrentGamma();
         _logger.Info("Enabled changed: true");
-    }
-
-    public void OnHotkeyRegistered(HotkeyDefinition hotkey)
-    {
-        SetActiveHotkey(hotkey);
-        _logger.Info($"Settings applied. Profiles={Profiles.Count}, Hotkey={hotkey}");
     }
 
     public void OnHotkeyRegistrationFailed(string errorMessage)
     {
         StatusMessage = errorMessage;
         _logger.Error($"Failed to register hotkey: {errorMessage}");
-    }
-
-    public void OnStartupReady(HotkeyDefinition hotkey, bool registered, string? errorMessage = null)
-    {
-        if (registered)
-        {
-            SetActiveHotkey(hotkey);
-            return;
-        }
-
-        StatusMessage = errorMessage ?? $"Не удалось зарегистрировать {hotkey}";
-        _logger.Error(StatusMessage);
     }
 
     public IReadOnlyList<ProfileTrayInfo> GetTrayProfiles() =>
@@ -560,7 +574,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
         _disposed = true;
     }
 
-    private bool ApplyGammaValue(int gammaValue, bool boostReapply)
+    private bool ApplyGammaValue(ProfileItemViewModel profile, int gammaValue, bool refreshing = false)
     {
         if (!IsEnabled)
         {
@@ -568,24 +582,18 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             return true;
         }
 
-        var active = Profiles.FirstOrDefault(p => p.Id == _activeProfileId);
-        var boost = active?.DarkCornerBoost ?? false;
-        var boostLevel = active?.ShadowBoostLevel ?? 50;
-
         var gamma = GammaValues.ToExponent(gammaValue);
-        var success = _gammaController.ApplyGamma(gamma, boost, boostLevel);
+        var success = _gammaController.ApplyGamma(gamma, profile.DarkCornerBoost, profile.ShadowBoostLevel, profile.Color);
         if (!success)
         {
-            StatusMessage = "Ошибка применения гаммы";
+            StatusMessage = GammaApplyError;
             return false;
         }
 
-        if (boostReapply)
+        if (!refreshing || StatusMessage == GammaApplyError)
         {
-            ReapplyBoostRequested?.Invoke();
+            UpdateStatusSummary();
         }
-
-        UpdateStatusSummary();
         return true;
     }
 
@@ -623,6 +631,8 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
 
     private string _lastForegroundProcess = string.Empty;
 
+    internal bool ForegroundMatchesProfile { get; private set; }
+
     public void CheckActiveWindowAndAutoSwitch()
     {
         if (!IsEnabled)
@@ -630,9 +640,11 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             return;
         }
 
-        var hwnd = GetForegroundWindow();
+        var hwnd = DisplayService.GetForegroundWindow();
         if (hwnd == IntPtr.Zero)
         {
+            _lastForegroundProcess = string.Empty;
+            ForegroundMatchesProfile = false;
             return;
         }
 
@@ -680,6 +692,7 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         }
 
+        ForegroundMatchesProfile = matchedProfile is not null;
         if (matchedProfile is not null)
         {
             // Game window active -> switch automatically and clear manual override so game profile takes over
@@ -705,9 +718,6 @@ public sealed class MainViewModel : INotifyPropertyChanged, IDisposable
             }
         }
     }
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
 
     [DllImport("user32.dll")]
     private static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);

@@ -74,13 +74,13 @@ Write-Host "Portable: $finalPortable"
 Write-Host "MSI:      $msiOut"
 
 # Verify files exist
-if (Test-Path $finalPortable -and Test-Path $msiOut) {
+if ((Test-Path -LiteralPath $finalPortable -PathType Leaf) -and (Test-Path -LiteralPath $msiOut -PathType Leaf)) {
     $portableSize = (Get-Item $finalPortable).Length / 1MB
     $msiSize = (Get-Item $msiOut).Length / 1MB
     Write-Host ""
     Write-Host "File sizes:" -ForegroundColor Cyan
-    Write-Host "  GammaToggleApp-Portable.exe: {0:N1} MB" -f $portableSize
-    Write-Host "  GammaToggleApp-Setup.msi:    {0:N1} MB" -f $msiSize
+    Write-Host ("  GammaToggleApp-Portable.exe: {0:N1} MB" -f $portableSize)
+    Write-Host ("  GammaToggleApp-Setup.msi:    {0:N1} MB" -f $msiSize)
     exit 0
 } else {
     throw "One or more output files missing!"

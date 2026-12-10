@@ -60,7 +60,6 @@ public sealed class TrayManager : IDisposable
     public void SetEnabled(bool enabled)
     {
         _enabledMenuItem.Checked = enabled;
-        UpdateTrayText();
     }
 
     public void RebuildProfileMenu(IReadOnlyList<ProfileTrayInfo> profiles)
@@ -68,6 +67,7 @@ public sealed class TrayManager : IDisposable
         foreach (var item in _dynamicProfileItems)
         {
             _menu.Items.Remove(item);
+            item.Dispose();
         }
 
         _dynamicProfileItems.Clear();
@@ -91,7 +91,11 @@ public sealed class TrayManager : IDisposable
         var text = string.IsNullOrWhiteSpace(statusHint)
             ? "Gamma Toggle"
             : statusHint;
-        _notifyIcon.Text = text.Length > 63 ? text[..63] : text;
+        var tooltip = text.Length > 63 ? text[..63] : text;
+        if (_notifyIcon.Text != tooltip)
+        {
+            _notifyIcon.Text = tooltip;
+        }
     }
 
     public void ShowBalloon(string title, string text)
@@ -111,6 +115,7 @@ public sealed class TrayManager : IDisposable
         _notifyIcon.Visible = false;
         _notifyIcon.Icon?.Dispose();
         _notifyIcon.Dispose();
+        _menu.Dispose();
         _disposed = true;
     }
 
