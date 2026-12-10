@@ -50,6 +50,4 @@ public sealed class GameAudioSettings
     public bool Feedback { get; set; }
     public int Volume { get; set; } = 50;
     public int Style { get; set; }
-    public int BassLevel { get; set; }
-    public bool UseProfileBass { get; set; }
 }

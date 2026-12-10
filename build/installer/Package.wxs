@@ -13,7 +13,7 @@
     <Icon Id="GT.ico" SourceFile="$(sys.SOURCEFILEDIR)../../src/GammaToggleApp/Assets/GT.ico" />
     <Property Id="ARPPRODUCTICON" Value="GT.ico" />
     <MajorUpgrade DowngradeErrorMessage="Уже установлена более новая версия GammaToggleApp." />
-    <MediaTemplate EmbedCab="yes" />
+    <MediaTemplate EmbedCab="yes" CabinetTemplate="gamma{0}.cab" CompressionLevel="high" />
 
     <!-- UI Configuration -->
     <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />

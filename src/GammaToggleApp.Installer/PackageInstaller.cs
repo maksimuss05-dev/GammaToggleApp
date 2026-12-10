@@ -13,6 +13,7 @@ internal sealed record InstallResult(int ExitCode, string? Log);
 internal static class PackageInstaller
 {
     private const string Resource = "GammaToggleApp-Setup.msi";
+    internal static string? PayloadDirectory { private get; set; }
 
     internal static string LocalFolder(string input)
     {
@@ -35,7 +36,9 @@ internal static class PackageInstaller
         bool keepLog = false;
         try
         {
-            using var embedded = typeof(PackageInstaller).Assembly.GetManifestResourceStream(Resource)
+            using var embedded = PayloadDirectory is { } directory
+                ? File.OpenRead(Path.Combine(directory, Resource))
+                : typeof(PackageInstaller).Assembly.GetManifestResourceStream(Resource)
                 ?? throw new InvalidDataException("В установщике отсутствует MSI-пакет.");
             using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
             await using (var file = new FileStream(package, FileMode.CreateNew, FileAccess.Write, FileShare.None, 131072, true))

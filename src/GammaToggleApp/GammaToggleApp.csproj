@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -15,7 +16,12 @@
     <FileVersion>1.3.0</FileVersion>
     <Authors>MaksiMuss05</Authors>
     <Description>Утилита для быстрого переключения и настройки гаммы монитора в Windows</Description>
+    <StartupObject Condition="'$(SharedInstallerHost)' == 'true'">GammaToggleApp.PackageEntryPoint</StartupObject>
   </PropertyGroup>
+  <ItemGroup Condition="'$(SharedInstallerHost)' == 'true'">
+    <ProjectReference Include="../GammaToggleApp.Installer/GammaToggleApp.Installer.csproj" />
+    <Compile Include="../../build/installer/PackageEntryPoint.cs" Link="PackageEntryPoint.cs"/>
+  </ItemGroup>
   <ItemGroup>
     <Resource Include="Assets/*.ico" />
   </ItemGroup>

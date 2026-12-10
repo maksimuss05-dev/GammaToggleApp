@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -19,7 +18,6 @@ public partial class MainWindow
     private CrosshairSettings _crosshair = new();
     private GameAudioSettings _gameAudio = new();
     private readonly HotkeySounds _sounds = new();
-    private GameBassService? _bass;
     private readonly DispatcherTimer _rightButtonTimer = new() { Interval = TimeSpan.FromMilliseconds(32) };
     private CrosshairOverlayWindow? _crosshairWindow;
     private BitmapSource? _png;
@@ -49,19 +47,13 @@ public partial class MainWindow
         AudioFeedback.IsChecked = _gameAudio.Feedback;
         FeedbackStyle.SelectedIndex = _gameAudio.Style = Math.Clamp(_gameAudio.Style, 0, 2);
         FeedbackVolume.Value = _gameAudio.Volume = Math.Clamp(_gameAudio.Volume, 10, 100);
-        _gameAudio.BassLevel = Math.Clamp(_gameAudio.BassLevel, 0, 4);
-        BassPerProfile.IsChecked = _gameAudio.UseProfileBass;
-        BassStatus.Text = "Обычный звук";
         _sounds.Configure(_gameAudio.Style, _gameAudio.Volume);
         _gameControlsReady = true;
-        SyncBassEditor();
         RenderReticle();
     }
 
     private void StartGameTools()
     {
-        _bass = new GameBassService();
-        _bass.Status += BassStatusChanged;
         _rightButtonTimer.Tick += RightButtonTick;
         _hotkeyManager.CrosshairPressed += CrosshairHotkeyPressed;
         var result = _hotkeyManager.RegisterCrosshair(this, _crosshair.Hotkey);
@@ -73,23 +65,14 @@ public partial class MainWindow
     {
         _rightButtonTimer.Stop();
         _crosshairWindow?.Close();
-        if (_bass != null)
-        {
-            _bass.Status -= BassStatusChanged;
-            _bass.Dispose();
-        }
         _sounds.Dispose();
     }
 
-    private void BassStatusChanged(string status) => Dispatcher.BeginInvoke(() => BassStatus.Text = status);
     private void RightButtonTick(object? sender, EventArgs e) => ShowReticle();
 
     private void RefreshGameTools()
     {
         if (!_dashboardReady || _isExitRequested || !_gameControlsReady) return;
-        var active = _viewModel.Profiles.FirstOrDefault(p => p.IsActive);
-        var profileLevel = active != null && _viewModel.ForegroundGameId == active.Id ? active.BassLevel : 0;
-        _bass?.Request((_gameAudio.UseProfileBass ? (_viewModel.IsEnabled ? profileLevel : 0) : _gameAudio.BassLevel) * 4);
         ShowReticle();
     }
 
@@ -290,34 +273,13 @@ public partial class MainWindow
         SchedulePersistSettings();
     }
 
-    private void SyncBassEditor()
-    {
-        if (!_gameControlsReady) return;
-        _syncingGameControls = true;
-        var profile = _viewModel.SelectedProfile;
-        BassScopeLabel.Text = _gameAudio.UseProfileBass ? $"Профиль: {profile?.Name} · на рабочем столе выключено" : "Для всех приложений";
-        BassMode.SelectedIndex = _gameAudio.UseProfileBass ? profile?.BassLevel ?? 0 : _gameAudio.BassLevel;
-        _syncingGameControls = false;
-    }
-
-    private void BassScope_Click(object sender, RoutedEventArgs e)
-    {
-        _gameAudio.UseProfileBass = BassPerProfile.IsChecked == true;
-        SyncBassEditor();
-        RefreshGameTools();
-        SchedulePersistSettings();
-    }
-
     private void AudioControl_Changed(object sender, RoutedEventArgs e)
     {
         if (!EditingGameControls) return;
-        if (_gameAudio.UseProfileBass && _viewModel.SelectedProfile is { } profile) profile.BassLevel = BassMode.SelectedIndex;
-        else _gameAudio.BassLevel = BassMode.SelectedIndex;
         _gameAudio.Feedback = AudioFeedback.IsChecked == true;
         _gameAudio.Volume = (int)FeedbackVolume.Value;
         _gameAudio.Style = FeedbackStyle.SelectedIndex;
         _sounds.Configure(_gameAudio.Style, _gameAudio.Volume);
-        RefreshGameTools();
         SchedulePersistSettings();
     }
 
@@ -327,9 +289,6 @@ public partial class MainWindow
     }
 
     private void TestFeedback_Click(object sender, RoutedEventArgs e) => _sounds.Play(true);
-
-    private void OpenSoundSettings_Click(object sender, RoutedEventArgs e) =>
-        Process.Start(new ProcessStartInfo("control.exe", "mmsys.cpl,,0") { UseShellExecute = true });
 
     [DllImport("user32.dll")] private static extern short GetAsyncKeyState(int key);
 }

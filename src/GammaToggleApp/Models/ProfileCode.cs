@@ -3,7 +3,7 @@ using System.Text.Json;
 namespace GammaToggleApp.Models;
 
 internal sealed record ProfileCode(string Name, int GammaOne, int GammaTwo, bool UseFirstGamma,
-    bool DarkCornerBoost, int ShadowBoostLevel, ColorCorrection Color, string AttachedProcesses, int BassLevel = 0)
+    bool DarkCornerBoost, int ShadowBoostLevel, ColorCorrection Color, string AttachedProcesses)
 {
     private const string Prefix = "GT1:";
 
@@ -12,7 +12,7 @@ internal sealed record ProfileCode(string Name, int GammaOne, int GammaTwo, bool
         var preset = new ProfileCode(profile.Name, profile.GammaOne, profile.GammaTwo, profile.UseFirstGamma,
             profile.DarkCornerBoost, profile.ShadowBoostLevel,
             new ColorCorrection(profile.Red, profile.Green, profile.Blue, profile.ShadowContrast),
-            profile.AttachedProcesses, profile.BassLevel);
+            profile.AttachedProcesses);
         return Prefix + Convert.ToBase64String(JsonSerializer.SerializeToUtf8Bytes(preset));
     }
 
@@ -41,7 +41,6 @@ internal sealed record ProfileCode(string Name, int GammaOne, int GammaTwo, bool
             Green = preset.Color.Green,
             Blue = preset.Color.Blue,
             ShadowContrast = preset.Color.ShadowContrast,
-            BassLevel = Math.Clamp(preset.BassLevel, 0, 4),
             AttachedProcesses = preset.AttachedProcesses ?? string.Empty
         };
     }

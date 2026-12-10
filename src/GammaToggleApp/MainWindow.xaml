@@ -845,20 +845,8 @@
                                         <ColumnDefinition Width="12"/>
                                         <ColumnDefinition/>
                                     </Grid.ColumnDefinitions>
-                                    <GroupBox Header="Звук и Игровой Bass Boost" Style="{StaticResource NeonGroupBox}" VerticalAlignment="Top">
+                                    <GroupBox Header="Звуковые отклики" Style="{StaticResource NeonGroupBox}" VerticalAlignment="Top">
                                         <StackPanel>
-                                            <TextBlock Text="Усиление низких частот"/>
-                                            <ComboBox x:Name="BassMode" Style="{StaticResource NeonComboBox}" SelectionChanged="AudioControl_Changed">
-                                                <ComboBoxItem Content="Выкл (Обычный звук)"/>
-                                                <ComboBoxItem Content="Низкий (+4 дБ)"/>
-                                                <ComboBoxItem Content="Средний (+8 дБ)"/>
-                                                <ComboBoxItem Content="Высокий (+12 дБ)"/>
-                                                <ComboBoxItem Content="Ультра / Rust (+16 дБ)"/>
-                                            </ComboBox>
-                                            <CheckBox x:Name="BassPerProfile" Content="Привязать уровень к игровому профилю" Style="{StaticResource NeonCheckBox}" Margin="0,5" Click="BassScope_Click"/>
-                                            <Button Content="Системные настройки звука" Click="OpenSoundSettings_Click" Style="{StaticResource NeonSecondaryButton}" HorizontalAlignment="Left" Margin="0,4"/>
-                                            <TextBlock x:Name="BassScopeLabel" TextWrapping="Wrap"/>
-                                            <TextBlock x:Name="BassStatus" Foreground="{DynamicResource TextMutedBrush}" Margin="0,5" TextWrapping="Wrap"/>
                                             <CheckBox x:Name="AudioFeedback" Content="Звуковое подтверждение действий" Style="{StaticResource NeonCheckBox}" Margin="0,5" Click="AudioControl_Changed"/>
                                             <DockPanel Margin="0,4">
                                                 <TextBlock Width="132" Text="Громкость, %" VerticalAlignment="Center"/>
@@ -867,10 +855,10 @@
                                             </DockPanel>
                                             <ComboBox x:Name="FeedbackStyle" Style="{StaticResource NeonComboBox}" SelectionChanged="AudioControl_Changed">
                                                 <ComboBoxItem Content="Мягкий тактильный клик"/>
-                                                <ComboBoxItem Content="Двойной тон (Вкл/Выкл)"/>
+                                                <ComboBoxItem Content="Двойной тон"/>
                                                 <ComboBoxItem Content="Минималистичный сигнал"/>
                                             </ComboBox>
-                                            <Button Content="Проверить звук" Click="TestFeedback_Click" Style="{StaticResource NeonSecondaryButton}" Padding="8,4" Margin="0,4,6,4"/>
+                                            <Button HorizontalAlignment="Left" Content="Тест звука" Click="TestFeedback_Click" Style="{StaticResource NeonSecondaryButton}" Padding="8,4" Margin="0,4,6,4"/>
                                         </StackPanel>
                                     </GroupBox>
                             <GroupBox Style="{StaticResource NeonGroupBox}" Grid.Column="2" VerticalAlignment="Top" Header="Игровой OSD">

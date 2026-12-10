@@ -3,6 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>GammaToggleApp-Installer</AssemblyName>
@@ -16,6 +17,6 @@
   <ItemGroup>
     <Page Include="../GammaToggleApp/Assets/Brand.xaml" Link="Assets/Brand.xaml"/>
     <Resource Include="$(ApplicationIcon)" Link="Assets/GT.ico"/>
-    <EmbeddedResource Include="$(InstallerPackage)" LogicalName="GammaToggleApp-Setup.msi"/>
+    <EmbeddedResource Condition="'$(SharedInstallerHost)' != 'true'" Include="$(InstallerPackage)" LogicalName="GammaToggleApp-Setup.msi"/>
   </ItemGroup>
 </Project>

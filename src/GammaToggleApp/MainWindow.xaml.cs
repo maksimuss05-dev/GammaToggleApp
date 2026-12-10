@@ -112,7 +112,6 @@ public partial class MainWindow : Window
                 _trayManager.UpdateTrayText(_viewModel.TrayHint);
                 break;
             case nameof(MainViewModel.SelectedProfile):
-                SyncBassEditor();
                 if (_uiActive)
                 {
                     SyncEditorFromSelectedProfile();

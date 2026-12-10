@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyDescriptionAttribute("Утилита для быстрого переключения и настройки гаммы монитора в Windows")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.3.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.3.0+59f319540f8e19e4803514aca3519744d22f6347")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.3.0+75cd4ad0457f0cefe7e8d048feabde3db4692c2f")]
 [assembly: System.Reflection.AssemblyProductAttribute("GammaToggleApp")]
 [assembly: System.Reflection.AssemblyTitleAttribute("GammaToggleApp")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.3.0")]

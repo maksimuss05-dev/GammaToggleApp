@@ -64,10 +64,20 @@ function New-GtBanner([string]$fileName, [int]$height) {
 [void][IO.Directory]::CreateDirectory($releaseDir)
 dotnet publish $project -c Release -r win-x64 --self-contained true `
     -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:EnableCompressionInSingleFile=true -o $releaseDir
+    -o $releaseDir
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed ($LASTEXITCODE)" }
 $portableExe = Join-Path $releaseDir 'GammaToggleApp-Portable.exe'
 Move-Item -LiteralPath (Join-Path $releaseDir 'GammaToggleApp.exe') -Destination $portableExe -Force
+
+# The portable bundle uses .NET compression. For the MSI, let its solid LZX
+# cabinet compress across assembly boundaries, including the shared runtime.
+$stage = Join-Path $repoRoot 'src\GammaToggleApp\obj\release-package'
+$payloadDir = Join-Path $stage 'payload'
+dotnet publish $project -c Release -r win-x64 --self-contained true `
+    -p:SharedInstallerHost=true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+    -p:EnableCompressionInSingleFile=false -o $payloadDir
+if ($LASTEXITCODE -ne 0) { throw "MSI payload publish failed ($LASTEXITCODE)" }
+$payload = Join-Path $payloadDir 'GammaToggleApp.exe'
 
 New-GtBanner 'banner_dialog.bmp' 312
 New-GtBanner 'banner_top.bmp' 58
@@ -76,22 +86,37 @@ Push-Location -LiteralPath $installerDir
 try {
     $wixVersion = (wix --version).Split('+')[0].Trim()
     wix build -ext "WixToolset.UI.wixext/$wixVersion" -arch x64 -culture ru-RU -loc Installer.ru-RU.wxl `
-        -d "GammaToggleAppExe=$portableExe" -o $msi Package.wxs Folders.wxs Components.wxs
+        -d "GammaToggleAppExe=$payload" -o $msi Package.wxs Folders.wxs Components.wxs
     if ($LASTEXITCODE -ne 0) { throw "WiX build failed ($LASTEXITCODE)" }
 } finally {
     Pop-Location
 }
 Write-Host "MSI: $msi"
 
-# Embed the MSI only after WiX has finished writing it. Publish outside the
-# release directory so the wrapper's build outputs cannot replace the payload.
-$guiDirectory = Join-Path $repoRoot 'src\GammaToggleApp.Installer'
-$guiProject = Join-Path $guiDirectory 'GammaToggleApp.Installer.csproj'
-$guiPublish = Join-Path $guiDirectory 'obj\installer-publish'
-dotnet publish $guiProject -c Release -r win-x64 --self-contained true `
-    "-p:InstallerPackage=$msi" -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o $guiPublish
-if ($LASTEXITCODE -ne 0) { throw "Installer publish failed ($LASTEXITCODE)" }
+# Only the small Windows launcher surrounds the finished MSI. The wizard
+# runs from the identical verified .NET 8 host that MSI installs.
+function Get-PayloadHash([string]$path) {
+    $stream = [IO.File]::OpenRead($path)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { [Convert]::ToBase64String($sha.ComputeHash($stream)) }
+    finally { $sha.Dispose(); $stream.Dispose() }
+}
+$metadata = Join-Path $stage 'PayloadHashes.cs'
+@"
+[assembly: System.Reflection.AssemblyVersion("$version")]
+[assembly: System.Reflection.AssemblyProduct("Gamma Toggle")]
+[assembly: System.Reflection.AssemblyDescription("Gamma Toggle Installer")]
+internal static class PayloadHashes {
+    internal const string Package = "$(Get-PayloadHash $msi)";
+    internal const string Host = "$(Get-PayloadHash $payload)";
+}
+"@ | Set-Content -LiteralPath $metadata -Encoding ASCII
+$compiler = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
 $setup = Join-Path $releaseDir 'GammaToggleApp-Setup.exe'
-Copy-Item -LiteralPath (Join-Path $guiPublish 'GammaToggleApp-Installer.exe') -Destination $setup -Force
-Write-Host "GUI: $setup"
+& $compiler /nologo /codepage:65001 /target:winexe /platform:x64 /optimize+ `
+    /reference:System.Windows.Forms.dll "/win32icon:$iconPath" "/resource:$msi,GammaToggleApp-Setup.msi" `
+    "/out:$setup" $metadata (Join-Path $installerDir 'SetupLauncher.cs')
+if ($LASTEXITCODE -ne 0) { throw "Installer launcher build failed ($LASTEXITCODE)" }
+foreach ($file in $setup, $msi) {
+    Write-Host ('{0}: {1:N2} MiB' -f (Split-Path -Leaf $file), ((Get-Item $file).Length / 1MB))
+}

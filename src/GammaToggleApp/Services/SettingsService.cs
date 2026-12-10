@@ -207,7 +207,6 @@ public sealed class SettingsService
             Blue = color.Blue,
             ShadowContrast = color.ShadowContrast,
             IsDefaultDesktop = p.IsDefaultDesktop,
-            BassLevel = Math.Clamp(p.BassLevel, 0, 4),
             AttachedProcesses = p.AttachedProcesses?.Trim() ?? string.Empty
         };
     }
