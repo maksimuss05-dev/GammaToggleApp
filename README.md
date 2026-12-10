@@ -8,7 +8,7 @@ GammaToggleApp переключает гамму монитора глобаль
 
 Сборки для Windows 10/11 x64 включают среду выполнения .NET. [Скачать релиз](https://github.com/maksimuss05-dev/GammaToggleApp/releases)
 
-- **Установщик.** Запустите `GammaToggleApp-Setup.msi`. На экране **«Параметры установки»** выберите папку. Ярлыки на рабочем столе и в меню «Пуск», а также автозапуск при входе в Windows включены по умолчанию. Каждую галочку можно снять отдельно. На последнем экране можно запустить приложение. Настройки установленной версии по умолчанию хранятся в `%APPDATA%\GammaToggleApp\settings.json`.
+- **Установщик.** Запустите `GammaToggleApp-Setup.exe`. На экране **«Параметры установки»** выберите папку. Ярлыки на рабочем столе и в меню «Пуск», а также автозапуск при входе в Windows включены по умолчанию. Каждую галочку можно снять отдельно. После нажатия «Установить» подтвердите запрос Windows. На последнем экране можно запустить приложение. Настройки установленной версии по умолчанию хранятся в `%APPDATA%\GammaToggleApp\settings.json`.
 - **Портативная версия.** Распакуйте `GammaToggleApp-v1.3.0-Portable.zip` в папку с правом записи. Оставьте `portable.txt` рядом с `GammaToggleApp.exe` и запустите приложение. Настройки будут сохраняться рядом с EXE.
 
 Выберите профиль, задайте Гамму 1 и Гамму 2, назначьте свободный хоткей и нажмите **«Применить»**. Теперь горячая клавиша переключает два значения. Для Dark Corner Boost можно назначить отдельную комбинацию. Чтобы профиль выбирался при переходе в игру, укажите имя её процесса. Для возврата после Alt + Tab назначьте профиль рабочего стола.
@@ -67,7 +67,7 @@ powershell -ExecutionPolicy Bypass -File build\scripts\publish-singlefile.ps1
 powershell -ExecutionPolicy Bypass -File build\scripts\build-release.ps1
 ```
 
-Скрипты создают `publish\singlefile\GammaToggleApp-v1.3.0-Portable.zip` и `release\GammaToggleApp-Setup.msi`. Перед компиляцией MSI из иконки GT автоматически формируются два BMP-баннера мастера.
+Скрипты создают портативный архив `publish\singlefile\GammaToggleApp-v1.3.0-Portable.zip` и мастер установки `release\GammaToggleApp-Setup.exe`. Мастер содержит MSI и среду выполнения .NET 8 для Windows x64. Для встроенного автообновления в GitHub Releases также нужен `release\GammaToggleApp-Setup.msi`.
 
 ## Лицензия
 

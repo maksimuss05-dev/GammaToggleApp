@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>GammaToggleApp-Installer</AssemblyName>
+    <RootNamespace>GammaToggleApp.Installer</RootNamespace>
+    <Version>1.3.0</Version>
+    <Product>Gamma Toggle</Product>
+    <Description>Мастер установки Gamma Toggle</Description>
+    <ApplicationIcon>../GammaToggleApp/Assets/GT.ico</ApplicationIcon>
+    <InstallerPackage Condition="'$(InstallerPackage)' == ''">$(MSBuildThisFileDirectory)../../release/GammaToggleApp-Setup.msi</InstallerPackage>
+  </PropertyGroup>
+  <ItemGroup>
+    <Page Include="../GammaToggleApp/Assets/Brand.xaml" Link="Assets/Brand.xaml"/>
+    <Resource Include="$(ApplicationIcon)" Link="Assets/GT.ico"/>
+    <EmbeddedResource Include="$(InstallerPackage)" LogicalName="GammaToggleApp-Setup.msi"/>
+  </ItemGroup>
+</Project>

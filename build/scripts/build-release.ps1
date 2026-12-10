@@ -82,3 +82,16 @@ try {
     Pop-Location
 }
 Write-Host "MSI: $msi"
+
+# Embed the MSI only after WiX has finished writing it. Publish outside the
+# release directory so the wrapper's build outputs cannot replace the payload.
+$guiDirectory = Join-Path $repoRoot 'src\GammaToggleApp.Installer'
+$guiProject = Join-Path $guiDirectory 'GammaToggleApp.Installer.csproj'
+$guiPublish = Join-Path $guiDirectory 'obj\installer-publish'
+dotnet publish $guiProject -c Release -r win-x64 --self-contained true `
+    "-p:InstallerPackage=$msi" -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+    -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o $guiPublish
+if ($LASTEXITCODE -ne 0) { throw "Installer publish failed ($LASTEXITCODE)" }
+$setup = Join-Path $releaseDir 'GammaToggleApp-Setup.exe'
+Copy-Item -LiteralPath (Join-Path $guiPublish 'GammaToggleApp-Installer.exe') -Destination $setup -Force
+Write-Host "GUI: $setup"

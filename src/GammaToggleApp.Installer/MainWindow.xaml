@@ -1,0 +1,96 @@
+<Window x:Class="GammaToggleApp.Installer.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Установка Gamma Toggle" Icon="Assets/GT.ico" Width="836" Height="484"
+    WindowStartupLocation="CenterScreen" WindowStyle="None" AllowsTransparency="True" ResizeMode="NoResize"
+    Background="Transparent" FontFamily="Segoe UI" FontSize="14" UseLayoutRounding="True"
+    MouseLeftButtonDown="DragWindow" Closing="WindowClosing">
+    <Viewbox Stretch="Uniform" StretchDirection="DownOnly">
+        <Border Width="836" Height="484" Background="#0E1015" BorderThickness="1" CornerRadius="20" Padding="12">
+            <Border.BorderBrush>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                    <GradientStop Color="#64B9C9"/><GradientStop Color="#303946" Offset=".5"/><GradientStop Color="#8066BC" Offset="1"/>
+                </LinearGradientBrush>
+            </Border.BorderBrush>
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="265"/><ColumnDefinition/></Grid.ColumnDefinitions>
+                <Border CornerRadius="12" BorderBrush="#263647" BorderThickness="1">
+                    <Border.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                            <GradientStop Color="#192C39"/><GradientStop Color="#121D2C" Offset=".6"/><GradientStop Color="#212037" Offset="1"/>
+                        </LinearGradientBrush>
+                    </Border.Background>
+                    <Grid Margin="22">
+                        <Image Source="{StaticResource GTLogo}" Width="62" Height="62" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                        <TextBlock x:Name="VersionText" VerticalAlignment="Top" HorizontalAlignment="Right" Margin="0,8"
+                                   Foreground="#B4C9DB" FontFamily="Consolas"/>
+                        <Viewbox Margin="0,45,0,25" Stretch="Uniform">
+                            <Canvas Width="217" Height="144">
+                                <Path Stroke="#38495C" StrokeThickness=".8" Data="M0,24 H217 M0,60 H217 M0,96 H217 M0,132 H217 M18,6 V138 M78,6 V138 M138,6 V138 M198,6 V138"/>
+                                <Path Data="M0,130 C52,130 61,92 99,59 S163,15 217,8" Stroke="{StaticResource BrandAccent}" StrokeThickness="7" Opacity=".1"/>
+                                <Path Data="M0,130 C52,130 61,92 99,59 S163,15 217,8" Stroke="{StaticResource BrandAccent}" StrokeThickness="2.4"/>
+                                <Ellipse Canvas.Left="95" Canvas.Top="55" Width="8" Height="8" Fill="#152433" Stroke="#86E4FF" StrokeThickness="2"/>
+                            </Canvas>
+                        </Viewbox>
+                        <StackPanel VerticalAlignment="Bottom">
+                            <TextBlock Text="Gamma Toggle" FontSize="29" FontWeight="SemiBold"/>
+                            <TextBlock Text="Гамма, прицел и звук для ваших игровых профилей." TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource Muted}"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <Grid Grid.Column="1" Margin="30,38,24,16">
+                    <Grid x:Name="Setup">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <TextBlock Text="Параметры установки" FontSize="27" FontWeight="SemiBold"/>
+                        <StackPanel Grid.Row="1" Margin="0,22,0,12">
+                            <Label Content="_Папка установки" Target="{Binding ElementName=Folder}" Foreground="{StaticResource Muted}" Padding="0,0,0,7"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="Обзор..." Margin="8,0,0,0" Click="Browse"/>
+                                <Border CornerRadius="6" Background="#171D27" BorderBrush="#344255" BorderThickness="1" Padding="9,0">
+                                    <TextBox x:Name="Folder" AutomationProperties.Name="Папка установки" BorderThickness="0" Foreground="{StaticResource Primary}"
+                                             CaretBrush="White" Background="Transparent" VerticalContentAlignment="Center"/>
+                                </Border>
+                            </DockPanel>
+                        </StackPanel>
+                        <StackPanel Grid.Row="2">
+                            <CheckBox x:Name="DesktopShortcut" IsChecked="True" Content="Создать ярлык на Рабочем столе"/>
+                            <CheckBox x:Name="StartShortcut" IsChecked="True" Content="Создать ярлык в меню «Пуск»"/>
+                            <CheckBox x:Name="Autostart" IsChecked="True" Content="Запускать Gamma Toggle вместе с Windows"/>
+                        </StackPanel>
+                        <ScrollViewer Grid.Row="3" Margin="0,5" VerticalScrollBarVisibility="Auto">
+                            <TextBlock x:Name="SetupError" TextWrapping="Wrap" Foreground="#FFAEAA" FontSize="12" AutomationProperties.LiveSetting="Polite"/>
+                        </ScrollViewer>
+                        <Button Grid.Row="4" Content="Установить" Style="{StaticResource ActionButton}" IsDefault="True" Click="Install"/>
+                    </Grid>
+                    <Grid x:Name="Installing" Visibility="Collapsed">
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Установка" FontSize="30" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="InstallStatus" Margin="0,12,0,22" Foreground="{StaticResource Muted}" AutomationProperties.LiveSetting="Polite"/>
+                            <Grid Height="7">
+                                <Border Background="#27313E" CornerRadius="4"/>
+                                <Border Background="{StaticResource BrandAccent}" CornerRadius="4">
+                                    <Border.RenderTransform><ScaleTransform x:Name="ProgressScale" ScaleX="0"/></Border.RenderTransform>
+                                </Border>
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+                    <Grid x:Name="Done" Visibility="Collapsed">
+                        <StackPanel VerticalAlignment="Center">
+                            <Border Width="62" Height="62" Background="#152D34" BorderBrush="#58DABB" BorderThickness="1" CornerRadius="31" HorizontalAlignment="Left">
+                                <Path Data="M 0,12 L 9,21 L 29,0" Stroke="#83FFE1" StrokeThickness="3" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <TextBlock Margin="0,16,0,6" Text="Установка завершена" FontSize="26" FontWeight="SemiBold"/>
+                            <TextBlock x:Name="DoneStatus" TextWrapping="Wrap" Foreground="{StaticResource Muted}"/>
+                        </StackPanel>
+                        <DockPanel VerticalAlignment="Bottom">
+                            <Button DockPanel.Dock="Right" Content="Закрыть" Click="CloseWindow" Margin="8,0,0,0"/>
+                            <Button x:Name="LaunchButton" Content="Запустить Gamma Toggle" Style="{StaticResource ActionButton}" Click="Launch"/>
+                        </DockPanel>
+                    </Grid>
+                </Grid>
+                <Button x:Name="ExitButton" Grid.Column="1" Content="✕" ToolTip="Закрыть" AutomationProperties.Name="Закрыть"
+                        Padding="0" Width="29" Height="29" HorizontalAlignment="Right" VerticalAlignment="Top" Click="CloseWindow"/>
+            </Grid>
+        </Border>
+    </Viewbox>
+</Window>

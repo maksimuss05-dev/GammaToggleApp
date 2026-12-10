@@ -25,6 +25,7 @@
     <Property Id="INSTALL_DESKTOP_SHORTCUT" Value="1" Secure="yes" />
     <Property Id="INSTALL_STARTMENU_SHORTCUT" Value="1" Secure="yes" />
     <Property Id="INSTALL_AUTOSTART" Value="1" Secure="yes" />
+    <Property Id="INSTALLFOLDER" Secure="yes" />
 
     <!-- Launch application after install -->
     <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
